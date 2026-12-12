@@ -1,0 +1,17 @@
+# Local environment files. Keep the template trackable.
+.env
+.env.*
+!.env.example
+
+# Academy materials remain local.
+docs/
+
+# Dependencies and build output.
+node_modules/
+dist/
+dist-ssr/
+
+# Local editor and operating system files.
+.DS_Store
+.idea/
+.vscode/
