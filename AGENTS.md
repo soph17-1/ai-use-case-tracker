@@ -1,5 +1,16 @@
 # AI Use-Case Tracker
 
+## Approved workflow adaptations
+
+The instructor approved using Codex instead of Claude Code. This repository's
+`AGENTS.md` replaces the specification's `CLAUDE.md`, and project-specific
+Codex skills belong in `.agents/skills/` instead of `.claude/skills/`. These
+paths are intentional adaptations to the approved tool choice.
+
+Create at least one project-specific skill before implementing the dashboard,
+then use it during dashboard implementation and commit it with the project
+changes, subject to the commit approval requirement below.
+
 ## Source of truth and project overview
 
 Use `docs/project-spec.txt` as the primary source for product requirements. Do
@@ -21,6 +32,7 @@ goals and must not be added unless explicitly approved.
 ## Technology stack
 
 - React and Vite
+- React Router, using Declarative Mode for client-side navigation
 - Tailwind CSS
 - Supabase Auth, Postgres, and `supabase-js`
 - Git and GitHub
@@ -51,6 +63,7 @@ conventions when available.
 │   ├── lib/
 │   ├── pages/
 │   ├── App.jsx
+│   ├── index.css
 │   └── main.jsx
 └── supabase/
     └── migrations/
@@ -59,6 +72,10 @@ conventions when available.
 Adapt this proposal to existing files if the repository structure changes.
 Keep SQL schema, triggers, and RLS policies in `supabase/migrations/` so the
 database can be rebuilt from the repository.
+
+Use React Router Declarative Mode (`BrowserRouter`, `Routes`, and `Route`) for
+simple client-side navigation. Protected routes and role-based navigation are
+handled in the authentication feature, not in the initial project foundation.
 
 ## Database tables and relationships
 
