@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import SignUpPage from './features/auth/SignUpPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 
 function NotFoundPage() {
@@ -9,6 +10,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/signup" element={<SignUpPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

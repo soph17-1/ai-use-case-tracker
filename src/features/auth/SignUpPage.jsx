@@ -1,0 +1,566 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuth } from '../../components/auth/AuthProvider.jsx'
+import { getDepartments, signUpEmployee } from './authService.js'
+
+const emptyForm = {
+  fullName: '',
+  email: '',
+  password: '',
+  departmentId: '',
+}
+
+const verificationTimeoutMs = 15000
+
+function getSignupErrorMessage() {
+  return 'We couldn’t create your account with those details. Check the information and try again.'
+}
+
+function PageMessage({ title, children, action, variant = 'info' }) {
+  return (
+    <section
+      className={`signup-message signup-message--${variant}`}
+      aria-labelledby="signup-message-title"
+      role={variant === 'error' ? 'alert' : 'status'}
+    >
+      <h1 id="signup-message-title" className="signup-title">{title}</h1>
+      <div className="signup-message__body">{children}</div>
+      {action}
+    </section>
+  )
+}
+
+export default function SignUpPage() {
+  const auth = useAuth()
+  const [form, setForm] = useState(emptyForm)
+  const [departments, setDepartments] = useState([])
+  const [departmentStatus, setDepartmentStatus] = useState('loading')
+  const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [focusTarget, setFocusTarget] = useState('')
+  const [signupState, setSignupState] = useState({ status: 'idle', userId: null })
+  const departmentRequestRef = useRef(0)
+  const signupAttemptRef = useRef(0)
+  const signupLockRef = useRef(false)
+  const mountedRef = useRef(false)
+  const fieldRefs = useRef({})
+
+  const loadDepartments = useCallback(async () => {
+    const requestId = ++departmentRequestRef.current
+    setDepartmentStatus('loading')
+
+    try {
+      const options = await getDepartments()
+      if (!mountedRef.current || departmentRequestRef.current !== requestId) return
+
+      setDepartments(options)
+      setDepartmentStatus(options.length > 0 ? 'ready' : 'empty')
+      setForm((current) => (
+        options.some((department) => department.id === current.departmentId)
+          ? current
+          : { ...current, departmentId: '' }
+      ))
+    } catch {
+      if (!mountedRef.current || departmentRequestRef.current !== requestId) return
+      setDepartments([])
+      setDepartmentStatus('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    void loadDepartments()
+
+    return () => {
+      mountedRef.current = false
+      departmentRequestRef.current += 1
+      signupAttemptRef.current += 1
+    }
+  }, [loadDepartments])
+
+  useEffect(() => {
+    if (!focusTarget) return
+    fieldRefs.current[focusTarget]?.focus()
+    setFocusTarget('')
+  }, [focusTarget])
+
+  useEffect(() => {
+    if (signupState.status !== 'verifying' || !signupState.userId) return
+
+    const expectedUserId = signupState.userId
+
+    if (auth.user?.id && auth.user.id !== expectedUserId) {
+      signupLockRef.current = false
+      setSignupState({ status: 'session-mismatch', userId: expectedUserId })
+      return
+    }
+
+    if (auth.status === 'error') {
+      signupLockRef.current = false
+      setSignupState({ status: 'auth-error', userId: expectedUserId })
+      return
+    }
+
+    if (auth.status === 'profile-error') {
+      if (auth.session?.user?.id === expectedUserId && auth.user?.id === expectedUserId) {
+        setSignupState({ status: 'profile-error', userId: expectedUserId })
+      } else {
+        signupLockRef.current = false
+        setSignupState({ status: 'session-lost', userId: expectedUserId })
+      }
+      return
+    }
+
+    if (auth.status === 'unauthenticated') {
+      const timer = window.setTimeout(() => {
+        setSignupState((current) => (
+          current.status === 'verifying' && current.userId === expectedUserId
+            ? { status: 'session-lost', userId: expectedUserId }
+            : current
+        ))
+      }, 1000)
+      return () => window.clearTimeout(timer)
+    }
+
+    if (auth.status !== 'authenticated') return
+
+    if (auth.session?.user?.id !== expectedUserId || auth.profile?.id !== expectedUserId) {
+      signupLockRef.current = false
+      setSignupState({ status: 'session-mismatch', userId: expectedUserId })
+      return
+    }
+
+    if (auth.profile.role === 'employee') {
+      signupLockRef.current = false
+      setSignupState({ status: 'verified', userId: expectedUserId })
+      return
+    }
+
+    setSignupState({ status: 'profile-error', userId: expectedUserId })
+  }, [auth.status, auth.user, auth.profile, signupState])
+
+  useEffect(() => {
+    if (signupState.status !== 'verifying' || !signupState.userId) return
+
+    const expectedUserId = signupState.userId
+    const timer = window.setTimeout(() => {
+      setSignupState((current) => (
+        current.status === 'verifying' && current.userId === expectedUserId
+          ? { status: 'verification-timeout', userId: expectedUserId }
+          : current
+      ))
+    }, verificationTimeoutMs)
+
+    return () => window.clearTimeout(timer)
+  }, [signupState.status, signupState.userId])
+
+  useEffect(() => {
+    if (signupState.status !== 'verified') return
+
+    const expectedUserId = signupState.userId
+
+    if (auth.user?.id && auth.user.id !== expectedUserId) {
+      setSignupState({ status: 'session-mismatch', userId: expectedUserId, wasVerified: true })
+      return
+    }
+
+    if (auth.status === 'authenticated') {
+      if (
+        auth.session?.user?.id !== expectedUserId
+        || auth.profile?.id !== expectedUserId
+        || auth.profile?.role !== 'employee'
+      ) {
+        setSignupState({ status: 'session-mismatch', userId: expectedUserId, wasVerified: true })
+      }
+      return
+    }
+
+    if (auth.status === 'profile-error') {
+      if (auth.session?.user?.id === expectedUserId && auth.user?.id === expectedUserId) {
+        setSignupState({ status: 'profile-error', userId: expectedUserId, wasVerified: true })
+      } else {
+        setSignupState({ status: 'session-lost', userId: expectedUserId, wasVerified: true })
+      }
+      return
+    }
+
+    if (auth.status === 'unauthenticated') {
+      setSignupState({ status: 'session-lost', userId: expectedUserId, wasVerified: true })
+      return
+    }
+
+    if (auth.status === 'error') {
+      setSignupState({ status: 'auth-error', userId: expectedUserId, wasVerified: true })
+    }
+  }, [auth.status, auth.user, auth.session, auth.profile, signupState])
+
+  function updateField(event) {
+    const { name, value } = event.target
+    setForm((current) => ({ ...current, [name]: value }))
+    setFieldErrors((current) => ({ ...current, [name]: '' }))
+    setFormError('')
+  }
+
+  function validateForm() {
+    const errors = {}
+    if (!form.fullName.trim()) errors.fullName = 'Enter your full name.'
+    if (!form.email) errors.email = 'Enter your email address.'
+    else if (document.getElementById('signup-email')?.validity.typeMismatch) {
+      errors.email = 'Enter an email address in a valid format.'
+    }
+    if (form.password.length === 0) errors.password = 'Enter a password.'
+
+    const selectedDepartmentExists = departmentStatus === 'ready'
+      && departments.some((department) => department.id === form.departmentId)
+    if (!selectedDepartmentExists) errors.departmentId = 'Choose a department from the list.'
+
+    setFieldErrors(errors)
+    const firstInvalid = ['fullName', 'email', 'password', 'departmentId']
+      .find((fieldName) => errors[fieldName])
+    setFocusTarget(firstInvalid ?? '')
+    return !firstInvalid
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (signupLockRef.current || !validateForm()) return
+    if (auth.status !== 'unauthenticated' || departmentStatus !== 'ready') return
+
+    signupLockRef.current = true
+    const attemptId = ++signupAttemptRef.current
+    setFormError('')
+    setSignupState({ status: 'submitting', userId: null })
+
+    try {
+      const { data, error } = await signUpEmployee({
+        fullName: form.fullName.trim(),
+        email: form.email,
+        password: form.password,
+        departmentId: form.departmentId,
+      })
+
+      if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
+      if (error) throw error
+      setForm((current) => ({ ...current, password: '' }))
+
+      if (!data.session) {
+        signupLockRef.current = false
+        setSignupState({ status: 'no-session', userId: null })
+        return
+      }
+
+      const signedUpUserId = data.user?.id ?? data.session.user.id
+      if (!signedUpUserId || data.session.user.id !== signedUpUserId) {
+        signupLockRef.current = false
+        setSignupState({ status: 'session-mismatch', userId: null })
+        return
+      }
+
+      setSignupState({ status: 'verifying', userId: signedUpUserId })
+    } catch {
+      if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
+      signupLockRef.current = false
+      setSignupState({ status: 'idle', userId: null })
+      setFormError(getSignupErrorMessage())
+    }
+  }
+
+  function retryProfileVerification() {
+    const hasMatchingSession = signupState.userId
+      && auth.session?.user?.id === signupState.userId
+      && auth.user?.id === signupState.userId
+      && ['loading', 'authenticated', 'profile-error'].includes(auth.status)
+
+    if (
+      !['profile-error', 'verification-timeout'].includes(signupState.status)
+      || !hasMatchingSession
+    ) return
+
+    setSignupState({ status: 'verifying', userId: signupState.userId })
+    auth.retryProfile()
+  }
+
+  if (signupState.status === 'verified') {
+    return (
+      <main className="signup-page">
+        <PageMessage title="Your employee profile was verified." variant="success">
+          <p>Your employee profile was verified for this signup. Check the current account session before continuing.</p>
+          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'no-session') {
+    return (
+      <main className="signup-page">
+        <PageMessage title="No active session was returned.">
+          <p>This signup response does not confirm account creation or sign-in. Check the current account state before trying signup again.</p>
+          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'profile-error') {
+    const hasMatchingSession = signupState.userId
+      && auth.session?.user?.id === signupState.userId
+      && auth.user?.id === signupState.userId
+      && ['loading', 'authenticated', 'profile-error'].includes(auth.status)
+
+    return (
+      <main className="signup-page">
+        <PageMessage
+          title={signupState.wasVerified ? 'Your profile was verified earlier, but it can’t be checked now.' : 'We couldn’t verify your employee profile.'}
+          variant="error"
+          action={hasMatchingSession ? (
+            <button className="signup-button" type="button" onClick={retryProfileVerification}>
+              Retry profile check
+            </button>
+          ) : <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>}
+        >
+          <p>{signupState.wasVerified ? 'The latest profile check failed.' : 'Your signup is not confirmed here because the expected account session is unavailable.'} {hasMatchingSession ? 'Retry the profile check or return home.' : 'Return home and check the account state before trying signup again.'}</p>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'session-mismatch') {
+    return (
+      <main className="signup-page">
+        <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but the active session changed.' : 'The active session changed during signup.'} variant="error">
+          <p>{signupState.wasVerified ? 'This page no longer treats the current account as the signup account.' : 'The new signup was not verified against the current account.'} No signup request was repeated. Return home and check the active account before continuing.</p>
+          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'session-lost') {
+    return (
+      <main className="signup-page">
+        <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but this session has ended.' : 'The signup session is no longer available.'} variant="error">
+          <p>{signupState.wasVerified ? 'This page no longer has an active session for the verified account.' : 'The profile could not be verified without the expected active session.'} No signup request was repeated. Return home and check the account state before trying again.</p>
+          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'auth-error') {
+    return (
+      <main className="signup-page">
+        <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but the session check failed.' : 'We couldn’t verify the signup session.'} variant="error">
+          <p>No signup request was repeated. Return home and reload to check the current session before continuing.</p>
+          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'verification-timeout') {
+    const hasMatchingSession = signupState.userId
+      && auth.session?.user?.id === signupState.userId
+      && auth.user?.id === signupState.userId
+      && ['loading', 'authenticated', 'profile-error'].includes(auth.status)
+
+    return (
+      <main className="signup-page">
+        <PageMessage
+          title="Profile verification is taking longer than expected."
+          variant="error"
+          action={hasMatchingSession ? (
+            <button className="signup-button" type="button" onClick={retryProfileVerification}>
+              Retry profile check
+            </button>
+          ) : <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>}
+        >
+          <p>No signup request was repeated. {hasMatchingSession ? 'You can retry the profile check for this account.' : 'The expected account session is unavailable; return home and check the account state.'}</p>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (auth.status === 'loading' && signupState.status === 'idle') {
+    return (
+      <main className="signup-page">
+        <PageMessage title="Checking your session…">
+          <p>Sign up will be available when the current session check is complete.</p>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (auth.status === 'authenticated' && signupState.status === 'idle') {
+    return (
+      <main className="signup-page">
+        <PageMessage title="You’re already signed in.">
+          <p>Return to the project home to continue with this account.</p>
+          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (auth.status === 'profile-error' && signupState.status === 'idle') {
+    const canRetryCurrentProfile = Boolean(
+      auth.session?.user?.id
+      && auth.user?.id === auth.session.user.id
+      && auth.status === 'profile-error'
+    )
+
+    return (
+      <main className="signup-page">
+        <PageMessage
+          title="We couldn’t verify your profile."
+          variant="error"
+          action={canRetryCurrentProfile ? (
+            <button className="signup-button" type="button" onClick={auth.retryProfile}>
+              Retry profile check
+            </button>
+          ) : <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>}
+        >
+          <p>Signup is unavailable until the current account profile can be verified. {canRetryCurrentProfile ? 'Retry the profile check or return home.' : 'Return home and reload to check the current session.'}</p>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (auth.status === 'error' && signupState.status === 'idle') {
+    return (
+      <main className="signup-page">
+        <PageMessage
+          title="We couldn’t check your session."
+          variant="error"
+          action={(
+            <button className="signup-button" type="button" onClick={() => window.location.reload()}>
+              Try again
+            </button>
+          )}
+        >
+          <p>Reload this page to check your sign-in state again before creating an account.</p>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (signupState.status === 'submitting' || signupState.status === 'verifying') {
+    return (
+      <main className="signup-page">
+        <PageMessage title={signupState.status === 'submitting' ? 'Creating your account…' : 'Verifying your employee profile…'}>
+          <p aria-live="polite">{signupState.status === 'submitting' ? 'Please wait while your account is created.' : 'Your account will be ready after its employee profile is confirmed.'}</p>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  return (
+    <main className="signup-page">
+      <section className="signup-panel" aria-labelledby="signup-title">
+        <header className="signup-panel__header">
+          <h1 id="signup-title" className="signup-title">Create your account</h1>
+          <p>Record how you use AI at work. Every new account starts with employee access.</p>
+        </header>
+
+        <form className="signup-form" onSubmit={handleSubmit} noValidate>
+          <div className="signup-field">
+            <label htmlFor="signup-full-name">Full name</label>
+            <input
+              autoComplete="name"
+              id="signup-full-name"
+              name="fullName"
+              ref={(element) => { fieldRefs.current.fullName = element }}
+              value={form.fullName}
+              onChange={updateField}
+              required
+              aria-invalid={Boolean(fieldErrors.fullName)}
+              aria-describedby={fieldErrors.fullName ? 'signup-full-name-error' : undefined}
+            />
+            {fieldErrors.fullName && <p className="signup-field__error" id="signup-full-name-error">{fieldErrors.fullName}</p>}
+          </div>
+
+          <div className="signup-field">
+            <label htmlFor="signup-email">Email address</label>
+            <input
+              autoComplete="email"
+              id="signup-email"
+              name="email"
+              type="email"
+              ref={(element) => { fieldRefs.current.email = element }}
+              value={form.email}
+              onChange={updateField}
+              required
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? 'signup-email-error' : undefined}
+            />
+            {fieldErrors.email && <p className="signup-field__error" id="signup-email-error">{fieldErrors.email}</p>}
+          </div>
+
+          <div className="signup-field">
+            <label htmlFor="signup-password">Password</label>
+            <input
+              autoComplete="new-password"
+              id="signup-password"
+              name="password"
+              type="password"
+              ref={(element) => { fieldRefs.current.password = element }}
+              value={form.password}
+              onChange={updateField}
+              required
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'signup-password-error' : undefined}
+            />
+            {fieldErrors.password && <p className="signup-field__error" id="signup-password-error">{fieldErrors.password}</p>}
+          </div>
+
+          <div className="signup-field">
+            <label htmlFor="signup-department">Department</label>
+            {departmentStatus === 'loading' && (
+              <p className="signup-field__hint" role="status">Loading departments…</p>
+            )}
+            {departmentStatus === 'error' && (
+              <div className="signup-field__problem" role="alert">
+                <p>Departments couldn’t be loaded. Try again before creating an account.</p>
+                <button className="signup-text-button" type="button" onClick={() => void loadDepartments()}>
+                  Retry loading departments
+                </button>
+              </div>
+            )}
+            {departmentStatus === 'empty' && (
+              <p className="signup-field__problem" role="alert">No departments are available. Contact the project administrator.</p>
+            )}
+            <select
+              id="signup-department"
+              name="departmentId"
+              ref={(element) => { fieldRefs.current.departmentId = element }}
+              value={form.departmentId}
+              onChange={updateField}
+              required
+              disabled={departmentStatus !== 'ready' || signupLockRef.current}
+              aria-invalid={Boolean(fieldErrors.departmentId)}
+              aria-describedby={fieldErrors.departmentId ? 'signup-department-error' : undefined}
+            >
+              <option value="">Choose a department</option>
+              {departments.map((department) => (
+                <option key={department.id} value={department.id}>{department.name}</option>
+              ))}
+            </select>
+            {fieldErrors.departmentId && <p className="signup-field__error" id="signup-department-error">{fieldErrors.departmentId}</p>}
+          </div>
+
+          {formError && <p className="signup-form__error" role="alert">{formError}</p>}
+
+          <button
+            className="signup-button"
+            type="submit"
+            disabled={departmentStatus !== 'ready' || signupState.status !== 'idle'}
+          >
+            Create employee account
+          </button>
+        </form>
+
+        <p className="signup-panel__footer">Already have a place in the tracker? <Link to="/">Return to project home</Link></p>
+      </section>
+    </main>
+  )
+}
