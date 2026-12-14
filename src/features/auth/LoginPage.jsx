@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { signInWithPassword } from './authService.js'
+import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
+import { useLogout } from './useLogout.js'
 
 const verificationTimeoutMs = 15000
 
@@ -21,6 +23,7 @@ function Message({ title, children, action, error = false }) {
 
 export default function LoginPage() {
   const auth = useAuth()
+  const logout = useLogout()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -146,7 +149,7 @@ export default function LoginPage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (submitLockRef.current || attempt.status !== 'idle' || auth.status !== 'unauthenticated') return
+    if (logout.isPending || submitLockRef.current || attempt.status !== 'idle' || auth.status !== 'unauthenticated') return
     if (!validate()) return
 
     submitLockRef.current = true
@@ -190,12 +193,31 @@ export default function LoginPage() {
     auth.retryProfile()
   }
 
+  if (logout.isPending) {
+    const requestTimedOut = logout.status === 'request-timeout'
+    return (
+      <main className="signup-page">
+        <Message title={requestTimedOut ? 'Sign-out is still pending.' : 'Checking sign-out before continuing.'}>
+          <p>
+            {requestTimedOut
+              ? 'The original sign-out request has not returned. No sign-in request was sent. Reload to check the current session; sign-in will not be retried automatically.'
+              : logout.message || 'Wait for sign-out and local session confirmation before starting another authentication request.'}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            {requestTimedOut && <button className="signup-button signup-button--secondary" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
+            <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
+          </div>
+        </Message>
+      </main>
+    )
+  }
+
   if (auth.status === 'loading' && attempt.status === 'idle') {
     return <main className="signup-page"><Message title="Checking your session…"><p>Sign in will be available when the current session check is complete.</p></Message></main>
   }
 
   if (auth.status === 'authenticated' && attempt.status === 'idle') {
-    return <main className="signup-page"><Message title="You’re already signed in."><p>Continue to the project home with your current account.</p><Link className="signup-button signup-button--secondary" to="/">Project home</Link></Message></main>
+    return <GuestOnlyRoute />
   }
 
   if (auth.status === 'profile-error' && attempt.status === 'idle') {
@@ -291,7 +313,7 @@ export default function LoginPage() {
             {fieldErrors.password && <p className="signup-field__error" id="login-password-error">{fieldErrors.password}</p>}
           </div>
           {formError && <p className="signup-form__error" role="alert">{formError}</p>}
-          <button className="signup-button" type="submit" disabled={attempt.status !== 'idle' || auth.status !== 'unauthenticated'}>
+          <button className="signup-button" type="submit" disabled={logout.isPending || attempt.status !== 'idle' || auth.status !== 'unauthenticated'}>
             {attempt.status === 'submitting' ? 'Signing in…' : 'Sign in'}
           </button>
         </form>

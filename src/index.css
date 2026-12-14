@@ -223,6 +223,204 @@ body {
   color: var(--color-accent-hover);
 }
 
+.auth-state-page {
+  box-sizing: border-box;
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 32px 20px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.auth-state-panel {
+  box-sizing: border-box;
+  width: min(100%, 620px);
+  padding: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+
+.auth-state-panel h1,
+.workspace-heading h1 {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-editorial);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.auth-state-panel > p,
+.workspace-heading p,
+.workspace-placeholder p {
+  max-width: 68ch;
+  margin: 16px 0 0;
+  color: var(--color-ink-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.auth-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 24px;
+}
+
+.auth-state-note,
+.auth-state-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.auth-state-note { color: var(--color-ink-muted); }
+.auth-state-error { color: var(--color-error); }
+
+.workspace-page {
+  min-height: 100vh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.workspace-header {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 32px;
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.workspace-brand {
+  color: var(--color-ink);
+  font-family: var(--font-editorial);
+  font-size: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.workspace-nav,
+.workspace-account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.workspace-nav__link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.workspace-nav__link.is-active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.workspace-account {
+  justify-content: flex-end;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+}
+
+.workspace-account__role {
+  color: var(--color-ink);
+  text-transform: capitalize;
+}
+
+.workspace-account .signup-text-button {
+  min-height: 44px;
+  padding: 8px 0;
+}
+
+.workspace-main {
+  width: min(100% - 48px, 1120px);
+  margin: 0 auto;
+  padding: 52px 0 72px;
+}
+
+.workspace-heading {
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.workspace-placeholder {
+  margin-top: 32px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.workspace-placeholder h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.workspace-placeholder p { margin-top: 8px; }
+
+.workspace-notice,
+.workspace-reload {
+  width: min(100% - 48px, 1120px);
+  margin: 16px auto 0;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+}
+
+.workspace-notice--error { color: var(--color-error); }
+
+.workspace-reload {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (max-width: 820px) {
+  .workspace-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+  }
+
+  .workspace-brand { flex: 1 0 100%; }
+  .workspace-nav { flex: 1 1 auto; flex-wrap: wrap; }
+  .workspace-account { flex-wrap: wrap; gap: 8px 12px; }
+}
+
+@media (max-width: 560px) {
+  .auth-state-panel { padding: 24px 20px; }
+  .auth-state-panel h1,
+  .workspace-heading h1 { font-size: 28px; }
+  .workspace-header { gap: 8px; }
+  .workspace-nav { flex-basis: 100%; }
+  .workspace-account { justify-content: flex-start; }
+  .workspace-main { width: calc(100% - 32px); padding: 36px 0 56px; }
+  .workspace-notice,
+  .workspace-reload { width: calc(100% - 32px); }
+}
+
 .signup-message--error {
   border-color: var(--color-error);
   background: var(--color-error-surface);

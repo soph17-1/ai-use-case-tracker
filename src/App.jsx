@@ -1,19 +1,32 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
+import { LogoutProvider } from './features/auth/useLogout.js'
+import RequireAuth from './components/auth/RequireAuth.jsx'
+import RequireRole from './components/auth/RequireRole.jsx'
 import LoginPage from './features/auth/LoginPage.jsx'
 import SignUpPage from './features/auth/SignUpPage.jsx'
+import AuthRecoveryPage from './features/auth/AuthRecoveryPage.jsx'
+import AccessDeniedPage from './features/workspaces/AccessDeniedPage.jsx'
+import EmployeeWorkspacePage from './features/workspaces/EmployeeWorkspacePage.jsx'
+import ManagerWorkspacePage from './features/workspaces/ManagerWorkspacePage.jsx'
 import HomePage from './pages/HomePage.jsx'
-
-function NotFoundPage() {
-  return <main className="p-8 text-center">Page not found.</main>
-}
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignUpPage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <LogoutProvider>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/recovery" element={<AuthRecoveryPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/employee" element={<EmployeeWorkspacePage />} />
+          <Route element={<RequireRole allowedRoles={['manager']} />}>
+            <Route path="/manager" element={<ManagerWorkspacePage />} />
+          </Route>
+          <Route path="/access-denied" element={<AccessDeniedPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </LogoutProvider>
   )
 }

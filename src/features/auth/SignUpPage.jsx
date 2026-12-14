@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { getDepartments, signUpEmployee } from './authService.js'
+import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
+import { getVerifiedIdentity } from './identity.js'
+import { useLogout } from './useLogout.js'
 
 const emptyForm = {
   fullName: '',
@@ -32,6 +35,8 @@ function PageMessage({ title, children, action, variant = 'info' }) {
 
 export default function SignUpPage() {
   const auth = useAuth()
+  const logout = useLogout()
+  const navigate = useNavigate()
   const [form, setForm] = useState(emptyForm)
   const [departments, setDepartments] = useState([])
   const [departmentStatus, setDepartmentStatus] = useState('loading')
@@ -124,20 +129,28 @@ export default function SignUpPage() {
 
     if (auth.status !== 'authenticated') return
 
-    if (auth.session?.user?.id !== expectedUserId || auth.profile?.id !== expectedUserId) {
+    const sessionUserId = auth.session?.user?.id
+    const authUserId = auth.user?.id
+    const profileId = auth.profile?.id
+    if (
+      sessionUserId !== expectedUserId
+      || authUserId !== expectedUserId
+      || profileId !== expectedUserId
+    ) {
       signupLockRef.current = false
       setSignupState({ status: 'session-mismatch', userId: expectedUserId })
       return
     }
 
-    if (auth.profile.role === 'employee') {
+    const identity = getVerifiedIdentity(auth)
+    if (identity?.id === expectedUserId && identity.role === 'employee') {
       signupLockRef.current = false
       setSignupState({ status: 'verified', userId: expectedUserId })
       return
     }
 
     setSignupState({ status: 'profile-error', userId: expectedUserId })
-  }, [auth.status, auth.user, auth.profile, signupState])
+  }, [auth.status, auth.session, auth.user, auth.profile, signupState])
 
   useEffect(() => {
     if (signupState.status !== 'verifying' || !signupState.userId) return
@@ -165,12 +178,17 @@ export default function SignUpPage() {
     }
 
     if (auth.status === 'authenticated') {
-      if (
-        auth.session?.user?.id !== expectedUserId
-        || auth.profile?.id !== expectedUserId
-        || auth.profile?.role !== 'employee'
-      ) {
+      const identity = getVerifiedIdentity(auth)
+      const identitiesMatch = auth.session?.user?.id === expectedUserId
+        && auth.user?.id === expectedUserId
+        && auth.profile?.id === expectedUserId
+        && identity?.id === expectedUserId
+      if (!identitiesMatch) {
         setSignupState({ status: 'session-mismatch', userId: expectedUserId, wasVerified: true })
+      } else if (identity.role !== 'employee') {
+        setSignupState({ status: 'profile-error', userId: expectedUserId })
+      } else {
+        navigate('/employee', { replace: true })
       }
       return
     }
@@ -192,7 +210,7 @@ export default function SignUpPage() {
     if (auth.status === 'error') {
       setSignupState({ status: 'auth-error', userId: expectedUserId, wasVerified: true })
     }
-  }, [auth.status, auth.user, auth.session, auth.profile, signupState])
+  }, [auth.status, auth.user, auth.session, auth.profile, signupState, navigate])
 
   function updateField(event) {
     const { name, value } = event.target
@@ -223,7 +241,7 @@ export default function SignUpPage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (signupLockRef.current || !validateForm()) return
+    if (logout.isPending || signupLockRef.current || !validateForm()) return
     if (auth.status !== 'unauthenticated' || departmentStatus !== 'ready') return
 
     signupLockRef.current = true
@@ -280,6 +298,25 @@ export default function SignUpPage() {
     auth.retryProfile()
   }
 
+  if (logout.isPending) {
+    const requestTimedOut = logout.status === 'request-timeout'
+    return (
+      <main className="signup-page">
+        <PageMessage title={requestTimedOut ? 'Sign-out is still pending.' : 'Checking sign-out before continuing.'}>
+          <p>
+            {requestTimedOut
+              ? 'The original sign-out request has not returned. No signup request was sent. Reload to check the current session; signup will not be retried automatically.'
+              : logout.message || 'Wait for sign-out and local session confirmation before starting another authentication request.'}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            {requestTimedOut && <button className="signup-button signup-button--secondary" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
+            <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
+          </div>
+        </PageMessage>
+      </main>
+    )
+  }
+
   if (signupState.status === 'verified') {
     return (
       <main className="signup-page">
@@ -295,8 +332,8 @@ export default function SignUpPage() {
     return (
       <main className="signup-page">
         <PageMessage title="No active session was returned.">
-          <p>This signup response does not confirm account creation or sign-in. Check the current account state before trying signup again.</p>
-          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+          <p>This signup response does not confirm account creation or sign-in. Use session recovery to check the current state before trying signup again.</p>
+          <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
       </main>
     )
@@ -313,13 +350,18 @@ export default function SignUpPage() {
         <PageMessage
           title={signupState.wasVerified ? 'Your profile was verified earlier, but it can’t be checked now.' : 'We couldn’t verify your employee profile.'}
           variant="error"
-          action={hasMatchingSession ? (
-            <button className="signup-button" type="button" onClick={retryProfileVerification}>
-              Retry profile check
-            </button>
-          ) : <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>}
+          action={(
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              {hasMatchingSession && (
+                <button className="signup-button" type="button" onClick={retryProfileVerification}>
+                  Retry profile check
+                </button>
+              )}
+              <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
+            </div>
+          )}
         >
-          <p>{signupState.wasVerified ? 'The latest profile check failed.' : 'Your signup is not confirmed here because the expected account session is unavailable.'} {hasMatchingSession ? 'Retry the profile check or return home.' : 'Return home and check the account state before trying signup again.'}</p>
+          <p>{signupState.wasVerified ? 'The latest profile check failed.' : 'Signup is not confirmed until the expected employee profile is verified.'} {hasMatchingSession ? 'Retry the profile check or use session recovery to check or sign out.' : 'Use session recovery to check the current account or sign out if a session is active.'}</p>
         </PageMessage>
       </main>
     )
@@ -329,8 +371,8 @@ export default function SignUpPage() {
     return (
       <main className="signup-page">
         <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but the active session changed.' : 'The active session changed during signup.'} variant="error">
-          <p>{signupState.wasVerified ? 'This page no longer treats the current account as the signup account.' : 'The new signup was not verified against the current account.'} No signup request was repeated. Return home and check the active account before continuing.</p>
-          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+          <p>{signupState.wasVerified ? 'This page no longer treats the current account as the signup account.' : 'The new signup was not verified against the current account.'} No signup request was repeated. Use session recovery to check or sign out of the active session.</p>
+          <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
       </main>
     )
@@ -340,8 +382,8 @@ export default function SignUpPage() {
     return (
       <main className="signup-page">
         <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but this session has ended.' : 'The signup session is no longer available.'} variant="error">
-          <p>{signupState.wasVerified ? 'This page no longer has an active session for the verified account.' : 'The profile could not be verified without the expected active session.'} No signup request was repeated. Return home and check the account state before trying again.</p>
-          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+          <p>{signupState.wasVerified ? 'This page no longer has an active session for the verified account.' : 'The profile could not be verified without the expected active session.'} No signup request was repeated. Use session recovery to check the current state.</p>
+          <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
       </main>
     )
@@ -351,8 +393,8 @@ export default function SignUpPage() {
     return (
       <main className="signup-page">
         <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but the session check failed.' : 'We couldn’t verify the signup session.'} variant="error">
-          <p>No signup request was repeated. Return home and reload to check the current session before continuing.</p>
-          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
+          <p>No signup request was repeated. Use session recovery to reload and check the current session before continuing.</p>
+          <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
       </main>
     )
@@ -369,13 +411,18 @@ export default function SignUpPage() {
         <PageMessage
           title="Profile verification is taking longer than expected."
           variant="error"
-          action={hasMatchingSession ? (
-            <button className="signup-button" type="button" onClick={retryProfileVerification}>
-              Retry profile check
-            </button>
-          ) : <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>}
+          action={(
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              {hasMatchingSession && (
+                <button className="signup-button" type="button" onClick={retryProfileVerification}>
+                  Retry profile check
+                </button>
+              )}
+              <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
+            </div>
+          )}
         >
-          <p>No signup request was repeated. {hasMatchingSession ? 'You can retry the profile check for this account.' : 'The expected account session is unavailable; return home and check the account state.'}</p>
+          <p>No signup request was repeated. {hasMatchingSession ? 'Retry the profile check or use session recovery to check or sign out.' : 'Use session recovery to check the active account or sign out if a session is active.'}</p>
         </PageMessage>
       </main>
     )
@@ -392,14 +439,7 @@ export default function SignUpPage() {
   }
 
   if (auth.status === 'authenticated' && signupState.status === 'idle') {
-    return (
-      <main className="signup-page">
-        <PageMessage title="You’re already signed in.">
-          <p>Return to the project home to continue with this account.</p>
-          <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
-        </PageMessage>
-      </main>
-    )
+    return <GuestOnlyRoute />
   }
 
   if (auth.status === 'profile-error' && signupState.status === 'idle') {
@@ -414,13 +454,18 @@ export default function SignUpPage() {
         <PageMessage
           title="We couldn’t verify your profile."
           variant="error"
-          action={canRetryCurrentProfile ? (
-            <button className="signup-button" type="button" onClick={auth.retryProfile}>
-              Retry profile check
-            </button>
-          ) : <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>}
+          action={(
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              {canRetryCurrentProfile && (
+                <button className="signup-button" type="button" onClick={auth.retryProfile}>
+                  Retry profile check
+                </button>
+              )}
+              <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
+            </div>
+          )}
         >
-          <p>Signup is unavailable until the current account profile can be verified. {canRetryCurrentProfile ? 'Retry the profile check or return home.' : 'Return home and reload to check the current session.'}</p>
+          <p>Signup is unavailable until the current account profile can be verified. {canRetryCurrentProfile ? 'Retry the profile check or use session recovery to check or sign out.' : 'Use session recovery to reload and check the current session.'}</p>
         </PageMessage>
       </main>
     )
@@ -554,7 +599,7 @@ export default function SignUpPage() {
           <button
             className="signup-button"
             type="submit"
-            disabled={departmentStatus !== 'ready' || signupState.status !== 'idle'}
+            disabled={logout.isPending || departmentStatus !== 'ready' || signupState.status !== 'idle'}
           >
             Create account
           </button>
