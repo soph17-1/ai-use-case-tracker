@@ -458,6 +458,7 @@ export default function SignUpPage() {
     <main className="signup-page">
       <section className="signup-panel" aria-labelledby="signup-title">
         <header className="signup-panel__header">
+          <p className="mb-5 text-sm font-semibold"><Link className="signup-text-button" to="/">AI Use-Case Tracker</Link></p>
           <h1 id="signup-title" className="signup-title">Create your account</h1>
           <p>Record how you use AI at work. Every new account starts with employee access.</p>
         </header>
@@ -555,11 +556,11 @@ export default function SignUpPage() {
             type="submit"
             disabled={departmentStatus !== 'ready' || signupState.status !== 'idle'}
           >
-            Create employee account
+            Create account
           </button>
         </form>
 
-        <p className="signup-panel__footer">Already have a place in the tracker? <Link to="/">Return to project home</Link></p>
+        <p className="signup-panel__footer">Already have an account? <Link to="/login">Sign in</Link>. <Link to="/">Return to project home</Link></p>
       </section>
     </main>
   )
