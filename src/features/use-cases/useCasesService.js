@@ -11,7 +11,7 @@ function requireService() {
 
 function requireUserId(userId) {
   if (typeof userId !== 'string' || userId.length === 0) {
-    throw new Error('A signed-in employee is required.')
+    throw new Error('A signed-in user is required.')
   }
 }
 
@@ -30,6 +30,38 @@ export async function getMyUseCases(userId) {
 
   if (error) throw error
   return data ?? []
+}
+
+export async function getManagerUseCases(userId, { status = '', departmentId = '' } = {}) {
+  requireService()
+  requireUserId(userId)
+
+  const { data, error } = await supabase.rpc('manager_list_use_cases', {
+    p_status: status || null,
+    p_department_id: departmentId || null,
+  })
+
+  if (error) throw error
+  return data ?? []
+}
+
+export async function updateReviewedUseCase(userId, useCaseId, values) {
+  requireService()
+  requireUserId(userId)
+
+  const { data, error } = await supabase
+    .from('use_cases')
+    .update({
+      status: values.status,
+      manager_comment: values.manager_comment,
+    })
+    .eq('id', useCaseId)
+    .select('id, status, manager_comment')
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) throw new Error('This review was not saved. The use case may have changed or is no longer available.')
+  return data
 }
 
 export async function createMyUseCase(userId, values) {

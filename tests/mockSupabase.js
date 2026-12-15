@@ -95,7 +95,15 @@ export function createMockSupabaseState({ includeFeedback = false } = {}) {
     })
   }
 
-  return { casesByOwner, failNextPost: false, failNextPatch: false, failNextDelete: false }
+  return {
+    casesByOwner,
+    failNextPost: false,
+    failNextPatch: false,
+    failNextDelete: false,
+    failNextReviewPatch: false,
+    noRowsNextReviewPatch: false,
+    reviewUpdateCount: 0,
+  }
 }
 
 export { managerFeedbackFixture, mockDepartmentId, mockEmployees }
@@ -171,6 +179,31 @@ export async function installMockSupabase(page, state) {
       ])
     }
 
+    if (table === 'manager_list_use_cases' && request.method() === 'POST') {
+      if (employee.role !== 'manager') {
+        return sendJson(route, 403, { code: '42501', message: 'Manager role is required.' })
+      }
+      const filters = request.postDataJSON()
+      const rows = [...state.casesByOwner.entries()].flatMap(([ownerId, records]) => {
+        const author = Object.values(mockEmployees).find((candidate) => candidate.id === ownerId)
+        return records
+          .filter((record) => !filters.p_status || record.status === filters.p_status)
+          .filter((record) => !filters.p_department_id || record.department_id === filters.p_department_id)
+          .map((record) => ({
+            id: record.id,
+            title: record.title,
+            problem: record.problem,
+            ai_tool: record.ai_tool,
+            department_id: record.department_id,
+            hours_saved_per_week: record.hours_saved_per_week,
+            status: record.status,
+            manager_comment: record.manager_comment,
+            author_full_name: author?.fullName ?? 'Unknown author',
+          }))
+      }).sort((left, right) => right.id.localeCompare(left.id))
+      return sendJson(route, 200, rows)
+    }
+
     if (table !== 'use_cases') return sendJson(route, 404, { message: 'Unsupported mocked table.' })
     const ownerId = parseEqualsFilter(url, 'user_id')
     const rowId = parseEqualsFilter(url, 'id')
@@ -209,6 +242,26 @@ export async function installMockSupabase(page, state) {
     }
 
     if (request.method() === 'PATCH') {
+      if (employee.role === 'manager') {
+        const submitted = request.postDataJSON()
+        const isReviewUpdate = Object.keys(submitted).length > 0
+          && Object.keys(submitted).every((key) => ['status', 'manager_comment'].includes(key))
+        if (isReviewUpdate) {
+          state.reviewUpdateCount += 1
+          if (state.failNextReviewPatch) {
+            state.failNextReviewPatch = false
+            return sendJson(route, 403, { code: '42501', message: 'Mock review update failure.' })
+          }
+          if (state.noRowsNextReviewPatch) {
+            state.noRowsNextReviewPatch = false
+            return sendJson(route, 200, [])
+          }
+          const row = [...state.casesByOwner.values()].flat().find((record) => record.id === rowId)
+          if (!row) return sendJson(route, 200, [])
+          Object.assign(row, submitted, { updated_at: new Date().toISOString() })
+          return sendJson(route, 200, [{ id: row.id, status: row.status, manager_comment: row.manager_comment }])
+        }
+      }
       if (state.failNextPatch) {
         state.failNextPatch = false
         return sendJson(route, 403, { code: '42501', message: 'Mock update failure.', details: null, hint: null })
