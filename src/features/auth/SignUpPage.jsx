@@ -4,7 +4,7 @@ import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { getDepartments, signUpEmployee } from './authService.js'
 import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
 import { getVerifiedIdentity } from './identity.js'
-import { useLogout } from './useLogout.js'
+import { useAuthOperation, useLogout } from './useLogout.js'
 
 const emptyForm = {
   fullName: '',
@@ -36,6 +36,7 @@ function PageMessage({ title, children, action, variant = 'info' }) {
 export default function SignUpPage() {
   const auth = useAuth()
   const logout = useLogout()
+  const authOperation = useAuthOperation()
   const navigate = useNavigate()
   const [form, setForm] = useState(emptyForm)
   const [departments, setDepartments] = useState([])
@@ -241,8 +242,15 @@ export default function SignUpPage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (logout.isPending || signupLockRef.current || !validateForm()) return
+    if (logout.isPending || authOperation.isPending || signupLockRef.current || !validateForm()) return
     if (auth.status !== 'unauthenticated' || departmentStatus !== 'ready') return
+    if (!authOperation.isLockSupported) {
+      setFormError('Signup is unavailable because this browser cannot coordinate authentication safely across tabs. Open the app in a supported browser over HTTPS. If a session may already be active, use session recovery to check it.')
+      return
+    }
+
+    const operationId = authOperation.begin('signup')
+    if (operationId === null) return
 
     signupLockRef.current = true
     const attemptId = ++signupAttemptRef.current
@@ -250,18 +258,30 @@ export default function SignUpPage() {
     setSignupState({ status: 'submitting', userId: null })
 
     try {
-      const { data, error } = await signUpEmployee({
+      const mutation = await authOperation.run(operationId, () => signUpEmployee({
         fullName: form.fullName.trim(),
         email: form.email,
         password: form.password,
         departmentId: form.departmentId,
-      })
-
-      if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
-      if (error) throw error
-      setForm((current) => ({ ...current, password: '' }))
-
+      }))
+      if (!mutation.acquired) {
+        if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
+        signupLockRef.current = false
+        setSignupState({ status: 'idle', userId: null })
+        setFormError(mutation.reason === 'contended'
+          ? 'Another tab is completing an authentication action. No signup request was sent. Wait for it to finish, then try again.'
+          : 'Signup could not be coordinated safely. No request was sent. Reload to check the current session or open the app in a supported browser over HTTPS.')
+        return
+      }
+      if (mutation.error) throw mutation.error
+      const { data, error } = mutation.value
+      if (error) {
+        authOperation.complete(operationId)
+        throw error
+      }
       if (!data.session) {
+        authOperation.complete(operationId)
+        if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
         signupLockRef.current = false
         setSignupState({ status: 'no-session', userId: null })
         return
@@ -269,13 +289,19 @@ export default function SignUpPage() {
 
       const signedUpUserId = data.user?.id ?? data.session.user.id
       if (!signedUpUserId || data.session.user.id !== signedUpUserId) {
+        authOperation.complete(operationId)
+        if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
         signupLockRef.current = false
         setSignupState({ status: 'session-mismatch', userId: null })
         return
       }
+      authOperation.complete(operationId, signedUpUserId)
+      if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
+      setForm((current) => ({ ...current, password: '' }))
 
       setSignupState({ status: 'verifying', userId: signedUpUserId })
     } catch {
+      authOperation.complete(operationId)
       if (!mountedRef.current || signupAttemptRef.current !== attemptId) return
       signupLockRef.current = false
       setSignupState({ status: 'idle', userId: null })
@@ -312,6 +338,20 @@ export default function SignUpPage() {
             {requestTimedOut && <button className="signup-button signup-button--secondary" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
             <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
           </div>
+        </PageMessage>
+      </main>
+    )
+  }
+
+  if (authOperation.isPending) {
+    const timedOut = ['request-timeout', 'verification-timeout', 'verification-error'].includes(authOperation.operation.status)
+    return (
+      <main className="signup-page">
+        <PageMessage title={timedOut ? 'Authentication is still being checked.' : 'Authentication is in progress.'} variant={timedOut ? 'error' : 'info'}>
+          <p>{timedOut
+            ? 'The original authentication operation may still affect this browser session. No second request was sent. Reload to check the current session before trying again.'
+            : 'Wait for the current authentication operation and account verification to finish before starting another one.'}</p>
+          {timedOut && <button className="signup-button signup-button--secondary mt-6" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
         </PageMessage>
       </main>
     )
@@ -582,7 +622,7 @@ export default function SignUpPage() {
               value={form.departmentId}
               onChange={updateField}
               required
-              disabled={departmentStatus !== 'ready' || signupLockRef.current}
+              disabled={departmentStatus !== 'ready' || signupLockRef.current || authOperation.isPending}
               aria-invalid={Boolean(fieldErrors.departmentId)}
               aria-describedby={fieldErrors.departmentId ? 'signup-department-error' : undefined}
             >
@@ -595,11 +635,12 @@ export default function SignUpPage() {
           </div>
 
           {formError && <p className="signup-form__error" role="alert">{formError}</p>}
+          {!authOperation.isLockSupported && <p className="signup-form__error" role="alert">Cross-tab authentication safety requires a supported browser and a secure page context. Signup is disabled here. If a session may already be active, open <Link to="/recovery">session recovery</Link> or use the app in a supported browser over HTTPS.</p>}
 
           <button
             className="signup-button"
             type="submit"
-            disabled={logout.isPending || departmentStatus !== 'ready' || signupState.status !== 'idle'}
+            disabled={!authOperation.isLockSupported || logout.isPending || authOperation.isPending || departmentStatus !== 'ready' || signupState.status !== 'idle'}
           >
             Create account
           </button>

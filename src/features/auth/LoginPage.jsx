@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { signInWithPassword } from './authService.js'
 import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
-import { useLogout } from './useLogout.js'
+import { useAuthOperation, useLogout } from './useLogout.js'
 
 const verificationTimeoutMs = 15000
 
@@ -24,6 +24,7 @@ function Message({ title, children, action, error = false }) {
 export default function LoginPage() {
   const auth = useAuth()
   const logout = useLogout()
+  const authOperation = useAuthOperation()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -149,8 +150,15 @@ export default function LoginPage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (logout.isPending || submitLockRef.current || attempt.status !== 'idle' || auth.status !== 'unauthenticated') return
+    if (logout.isPending || authOperation.isPending || submitLockRef.current || attempt.status !== 'idle' || auth.status !== 'unauthenticated') return
+    if (!authOperation.isLockSupported) {
+      setFormError('Sign-in is unavailable because this browser cannot coordinate authentication safely across tabs. Open the app in a supported browser over HTTPS. If a session may already be active, use session recovery to check it.')
+      return
+    }
     if (!validate()) return
+
+    const operationId = authOperation.begin('login')
+    if (operationId === null) return
 
     submitLockRef.current = true
     const requestId = ++requestIdRef.current
@@ -158,26 +166,48 @@ export default function LoginPage() {
     setAttempt({ status: 'submitting', userId: null })
 
     try {
-      const { data, error } = await signInWithPassword({ email, password })
-      if (!mountedRef.current || requestIdRef.current !== requestId) return
-      if (error) throw error
-
+      const mutation = await authOperation.run(
+        operationId,
+        () => signInWithPassword({ email, password }),
+      )
+      if (!mutation.acquired) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) return
+        submitLockRef.current = false
+        setAttempt({ status: 'idle', userId: null })
+        setFormError(mutation.reason === 'contended'
+          ? 'Another tab is completing an authentication action. No sign-in request was sent. Wait for it to finish, then try again.'
+          : 'Sign-in could not be coordinated safely. No request was sent. Reload to check the current session or open the app in a supported browser over HTTPS.')
+        return
+      }
+      if (mutation.error) throw mutation.error
+      const { data, error } = mutation.value
+      if (error) {
+        authOperation.complete(operationId)
+        throw error
+      }
       const returnedUserId = data.user?.id
       const sessionUserId = data.session?.user?.id
       if (!data.session) {
+        authOperation.complete(operationId)
+        if (!mountedRef.current || requestIdRef.current !== requestId) return
         submitLockRef.current = false
         setAttempt({ status: 'no-session', userId: returnedUserId ?? null })
         return
       }
       if (!returnedUserId || returnedUserId !== sessionUserId) {
+        authOperation.complete(operationId)
+        if (!mountedRef.current || requestIdRef.current !== requestId) return
         submitLockRef.current = false
         setAttempt({ status: 'session-mismatch', userId: returnedUserId ?? null })
         return
       }
+      authOperation.complete(operationId, returnedUserId)
+      if (!mountedRef.current || requestIdRef.current !== requestId) return
 
       setPassword('')
       setAttempt({ status: 'verifying', userId: returnedUserId })
     } catch {
+      authOperation.complete(operationId)
       if (!mountedRef.current || requestIdRef.current !== requestId) return
       submitLockRef.current = false
       setAttempt({ status: 'idle', userId: null })
@@ -207,6 +237,20 @@ export default function LoginPage() {
             {requestTimedOut && <button className="signup-button signup-button--secondary" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
             <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
           </div>
+        </Message>
+      </main>
+    )
+  }
+
+  if (authOperation.isPending) {
+    const timedOut = ['request-timeout', 'verification-timeout', 'verification-error'].includes(authOperation.operation.status)
+    return (
+      <main className="signup-page">
+        <Message title={timedOut ? 'Authentication is still being checked.' : 'Authentication is in progress.'} error={timedOut}>
+          <p>{timedOut
+            ? 'The original authentication operation may still affect this browser session. No second request was sent. Reload to check the current session before trying again.'
+            : 'Wait for the current authentication operation and account verification to finish before starting another one.'}</p>
+          {timedOut && <button className="signup-button signup-button--secondary mt-6" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
         </Message>
       </main>
     )
@@ -312,8 +356,9 @@ export default function LoginPage() {
             />
             {fieldErrors.password && <p className="signup-field__error" id="login-password-error">{fieldErrors.password}</p>}
           </div>
+          {!authOperation.isLockSupported && <p className="signup-form__error" role="alert">Cross-tab authentication safety requires a supported browser and a secure page context. Sign in is disabled here. If a session may already be active, open <Link to="/recovery">session recovery</Link> or use the app in a supported browser over HTTPS.</p>}
           {formError && <p className="signup-form__error" role="alert">{formError}</p>}
-          <button className="signup-button" type="submit" disabled={logout.isPending || attempt.status !== 'idle' || auth.status !== 'unauthenticated'}>
+          <button className="signup-button" type="submit" disabled={!authOperation.isLockSupported || logout.isPending || authOperation.isPending || attempt.status !== 'idle' || auth.status !== 'unauthenticated'}>
             {attempt.status === 'submitting' ? 'Signing in…' : 'Sign in'}
           </button>
         </form>

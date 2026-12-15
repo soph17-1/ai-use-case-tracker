@@ -2,10 +2,50 @@ import { createContext, createElement, useCallback, useContext, useEffect, useRe
 import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { supabase } from '../../lib/supabase.js'
 import { signOutLocal } from './authService.js'
+import { getVerifiedIdentity } from './identity.js'
 
 const LogoutContext = createContext(null)
 const signOutTimeoutMs = 15000
 const confirmationTimeoutMs = 10000
+const authMutationTimeoutMs = 15000
+const authVerificationTimeoutMs = 15000
+const authMutationLockName = 'ai-use-case-tracker:auth-mutation'
+
+function supportsAuthMutationLock() {
+  return typeof window !== 'undefined'
+    && window.isSecureContext === true
+    && typeof navigator !== 'undefined'
+    && typeof navigator.locks?.request === 'function'
+}
+
+async function withAuthMutationLock(mutation) {
+  if (!supportsAuthMutationLock()) return { acquired: false, reason: 'unsupported' }
+
+  let acquired = false
+  let value
+  let error
+  try {
+    await navigator.locks.request(
+      authMutationLockName,
+      { mode: 'exclusive', ifAvailable: true },
+      async (lock) => {
+        if (!lock) return
+        acquired = true
+        try {
+          value = await mutation()
+        } catch (mutationError) {
+          error = mutationError
+        }
+      },
+    )
+  } catch {
+    if (!acquired) return { acquired: false, reason: 'unavailable' }
+  }
+
+  return acquired
+    ? { acquired: true, value, error }
+    : { acquired: false, reason: 'contended' }
+}
 
 function getSessionIdentifier(session) {
   if (typeof session?.session_id === 'string') return session.session_id
@@ -28,13 +68,17 @@ export function LogoutProvider({ children }) {
   const auth = useAuth()
   const [status, setStatus] = useState('idle')
   const [message, setMessage] = useState('')
+  const [authMutationState, setAuthMutationState] = useState({ id: null, kind: null, status: 'idle' })
   const operationRef = useRef(null)
   const requestGenerationRef = useRef(0)
+  const authMutationRef = useRef(null)
+  const authMutationGenerationRef = useRef(0)
   const logoutLockRef = useRef(false)
   const mountedRef = useRef(false)
   const authRef = useRef(auth)
   const sessionCycleRef = useRef({ active: false, userId: null, sessionId: null, generation: 0 })
   const outcomeRef = useRef(null)
+  const blockedLogoutByAuthMutationRef = useRef(null)
   authRef.current = auth
 
   const finishOperation = useCallback((operation, nextStatus, nextMessage) => {
@@ -56,6 +100,184 @@ export function LogoutProvider({ children }) {
     setMessage(nextMessage)
   }, [])
 
+  const finishAuthMutation = useCallback((operation) => {
+    if (
+      authMutationRef.current?.id !== operation.id
+      || authMutationGenerationRef.current !== operation.id
+      || !operation.requestSettled
+    ) return false
+
+    window.clearTimeout(operation.requestTimeoutId)
+    window.clearTimeout(operation.verificationTimeoutId)
+    authMutationRef.current = null
+    setAuthMutationState({ id: null, kind: null, status: 'idle' })
+
+    if (blockedLogoutByAuthMutationRef.current === operation.id) {
+      blockedLogoutByAuthMutationRef.current = null
+      if (!operationRef.current && !logoutLockRef.current) {
+        setStatus('idle')
+        setMessage('')
+      }
+    }
+    return true
+  }, [])
+
+  const maybeFinishAuthMutation = useCallback(() => {
+    const operation = authMutationRef.current
+    if (!operation?.requestSettled) return
+
+    const currentAuth = authRef.current
+    const activeSessionUserId = currentAuth.session?.user?.id
+    const activeUserId = activeSessionUserId ?? currentAuth.user?.id ?? null
+    const identity = getVerifiedIdentity(currentAuth)
+
+    if (identity?.id === operation.expectedUserId) {
+      finishAuthMutation(operation)
+      return
+    }
+
+    if (identity && identity.id === activeSessionUserId) {
+      finishAuthMutation(operation)
+      return
+    }
+
+    if (
+      currentAuth.status === 'profile-error'
+      && activeSessionUserId === operation.expectedUserId
+      && currentAuth.user?.id === operation.expectedUserId
+    ) {
+      finishAuthMutation(operation)
+      return
+    }
+
+    if (currentAuth.status === 'error') {
+      finishAuthMutation(operation)
+      return
+    }
+
+    if (
+      currentAuth.status === 'authenticated'
+      && activeUserId
+      && activeUserId !== operation.expectedUserId
+      && operation.confirmedSessionUserId === activeUserId
+    ) {
+      finishAuthMutation(operation)
+      return
+    }
+
+    if (operation.sessionConfirmed && !operation.confirmedSessionUserId && currentAuth.status === 'unauthenticated') {
+      finishAuthMutation(operation)
+      return
+    }
+
+    if (currentAuth.status === 'authenticated' && !identity && operation.sessionConfirmed) {
+      finishAuthMutation(operation)
+    }
+  }, [finishAuthMutation])
+
+  const beginAuthMutation = useCallback((kind) => {
+    if (operationRef.current || logoutLockRef.current || authMutationRef.current) return null
+
+    const id = ++authMutationGenerationRef.current
+    const operation = {
+      id,
+      kind,
+      requestSettled: false,
+      expectedUserId: null,
+      sessionConfirmed: false,
+      confirmedSessionUserId: null,
+      requestTimeoutId: null,
+      verificationTimeoutId: null,
+    }
+    authMutationRef.current = operation
+    setAuthMutationState({ id, kind, status: 'pending' })
+    operation.requestTimeoutId = window.setTimeout(() => {
+      if (authMutationRef.current?.id !== id || operation.requestSettled) return
+      setAuthMutationState({ id, kind, status: 'request-timeout' })
+    }, authMutationTimeoutMs)
+    return id
+  }, [])
+
+  const completeAuthMutation = useCallback((id, expectedUserId = null) => {
+    const operation = authMutationRef.current
+    if (
+      !operation
+      || operation.id !== id
+      || authMutationGenerationRef.current !== id
+      || operation.requestSettled
+    ) return false
+
+    operation.requestSettled = true
+    window.clearTimeout(operation.requestTimeoutId)
+    operation.requestTimeoutId = null
+
+    if (typeof expectedUserId !== 'string' || !expectedUserId) {
+      finishAuthMutation(operation)
+      return true
+    }
+
+    operation.expectedUserId = expectedUserId
+    setAuthMutationState({ id, kind: operation.kind, status: 'verifying' })
+    operation.verificationTimeoutId = window.setTimeout(() => {
+      if (authMutationRef.current?.id !== id) return
+      setAuthMutationState({ id, kind: operation.kind, status: 'verification-timeout' })
+    }, authVerificationTimeoutMs)
+
+    if (!supabase) {
+      setAuthMutationState({ id, kind: operation.kind, status: 'verification-error' })
+      return true
+    }
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (authMutationRef.current?.id !== id || authMutationGenerationRef.current !== id) return
+      if (error) {
+        setAuthMutationState({ id, kind: operation.kind, status: 'verification-error' })
+        return
+      }
+
+      operation.sessionConfirmed = true
+      operation.confirmedSessionUserId = data.session?.user?.id ?? null
+      maybeFinishAuthMutation()
+    }).catch(() => {
+      if (authMutationRef.current?.id === id) {
+        setAuthMutationState({ id, kind: operation.kind, status: 'verification-error' })
+      }
+    })
+    return true
+  }, [finishAuthMutation, maybeFinishAuthMutation])
+
+  const runAuthMutation = useCallback(async (id, mutation) => {
+    const operation = authMutationRef.current
+    if (
+      !operation
+      || operation.id !== id
+      || authMutationGenerationRef.current !== id
+      || operation.requestSettled
+    ) return { acquired: false, reason: 'stale' }
+
+    if (!supportsAuthMutationLock()) {
+      completeAuthMutation(id)
+      return { acquired: false, reason: 'unsupported' }
+    }
+
+    const result = await withAuthMutationLock(async () => {
+      const current = authMutationRef.current
+      if (
+        current?.id !== id
+        || authMutationGenerationRef.current !== id
+        || current.requestSettled
+      ) return { skipped: true }
+      return mutation()
+    })
+
+    if (!result.acquired || result.value?.skipped) {
+      completeAuthMutation(id)
+      return { acquired: false, reason: result.reason ?? 'stale' }
+    }
+
+    return result
+  }, [completeAuthMutation])
+
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -66,7 +288,13 @@ export function LogoutProvider({ children }) {
         window.clearTimeout(operation.requestTimeoutId)
         window.clearTimeout(operation.confirmationTimeoutId)
       }
+      const authMutation = authMutationRef.current
+      if (authMutation) {
+        window.clearTimeout(authMutation.requestTimeoutId)
+        window.clearTimeout(authMutation.verificationTimeoutId)
+      }
       operationRef.current = null
+      authMutationRef.current = null
       logoutLockRef.current = false
     }
   }, [])
@@ -156,6 +384,8 @@ export function LogoutProvider({ children }) {
       return
     }
 
+    maybeFinishAuthMutation()
+
     const outcome = outcomeRef.current
     const outcomeIsStale = outcome && activeUserId && (
       activeUserId !== outcome.userId
@@ -166,11 +396,32 @@ export function LogoutProvider({ children }) {
       setStatus('idle')
       setMessage('')
     }
-  }, [auth.status, auth.session, auth.user, finishOperation])
+  }, [auth.status, auth.session, auth.user, finishOperation, maybeFinishAuthMutation])
 
   const handleLogout = useCallback(async () => {
     const startingUserId = authRef.current.session?.user?.id
     if (logoutLockRef.current || !startingUserId) return
+
+    if (!supportsAuthMutationLock()) {
+      setStatus('error')
+      setMessage('Safe sign-out coordination is unavailable in this browser or page context. Open the app in a supported browser over HTTPS, then sign out there. You can also use session recovery after switching browsers.')
+      return
+    }
+
+    const activeAuthMutation = authMutationRef.current
+    if (activeAuthMutation && !activeAuthMutation.requestSettled) {
+      blockedLogoutByAuthMutationRef.current = activeAuthMutation.id
+      setStatus('error')
+      setMessage('Sign-out was not started because an authentication request is still unresolved. Reload to check the current session before continuing.')
+      return
+    }
+    if (activeAuthMutation?.requestSettled) {
+      authMutationGenerationRef.current += 1
+      window.clearTimeout(activeAuthMutation.requestTimeoutId)
+      window.clearTimeout(activeAuthMutation.verificationTimeoutId)
+      authMutationRef.current = null
+      setAuthMutationState({ id: null, kind: null, status: 'idle' })
+    }
 
     logoutLockRef.current = true
     const id = ++requestGenerationRef.current
@@ -201,13 +452,29 @@ export function LogoutProvider({ children }) {
         : 'Sign-out is taking longer than expected. No second request was started. Reload to check the current session.')
     }, signOutTimeoutMs)
 
-    let requestError = null
-    try {
-      const result = await signOutLocal()
-      requestError = result.error
-    } catch (error) {
-      requestError = error
+    const lockResult = await withAuthMutationLock(() => signOutLocal())
+
+    if (!lockResult.acquired) {
+      if (
+        !mountedRef.current
+        || operationRef.current?.id !== id
+        || requestGenerationRef.current !== id
+      ) return
+      window.clearTimeout(operation.requestTimeoutId)
+      operation.requestTimeoutId = null
+      operation.requestSettled = true
+      const reason = lockResult.reason
+      finishOperation(
+        operation,
+        'error',
+        reason === 'contended'
+          ? 'Another tab is completing an authentication action. Sign-out was not started. Wait for it to finish, then try again.'
+          : 'Safe sign-out coordination became unavailable. No sign-out request was sent. Open the app in a supported browser over HTTPS and check the current session.',
+      )
+      return
     }
+
+    const requestError = lockResult.error ?? lockResult.value?.error ?? null
 
     if (
       !mountedRef.current
@@ -277,6 +544,7 @@ export function LogoutProvider({ children }) {
   const visibleStatus = staleOutcome ? 'idle' : status
   const visibleMessage = staleOutcome ? '' : message
   const isPending = Boolean(operationRef.current)
+  const isAuthMutationPending = Boolean(authMutationRef.current)
 
   return createElement(
     LogoutContext.Provider,
@@ -287,6 +555,12 @@ export function LogoutProvider({ children }) {
         hasSession: Boolean(auth.session?.user?.id),
         isPending,
         handleLogout,
+        isAuthMutationLockSupported: supportsAuthMutationLock(),
+        isAuthMutationPending,
+        authMutationState,
+        beginAuthMutation,
+        completeAuthMutation,
+        runAuthMutation,
       },
     },
     children,
@@ -297,4 +571,17 @@ export function useLogout() {
   const value = useContext(LogoutContext)
   if (!value) throw new Error('useLogout must be used within LogoutProvider.')
   return value
+}
+
+export function useAuthOperation() {
+  const value = useContext(LogoutContext)
+  if (!value) throw new Error('useAuthOperation must be used within LogoutProvider.')
+  return {
+    isPending: value.isAuthMutationPending,
+    operation: value.authMutationState,
+    isLockSupported: value.isAuthMutationLockSupported,
+    begin: value.beginAuthMutation,
+    complete: value.completeAuthMutation,
+    run: value.runAuthMutation,
+  }
 }
