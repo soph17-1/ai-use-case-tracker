@@ -1,15 +1,26 @@
-export default function HomePage() {
+import { Navigate } from 'react-router'
+import { useAuth } from '../components/auth/AuthProvider.jsx'
+import AuthRecoveryPage from '../features/auth/AuthRecoveryPage.jsx'
+import { getVerifiedIdentity, getWorkspacePath } from '../features/auth/identity.js'
+
+function CheckingSession() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl items-center justify-center px-6">
-      <section className="text-center">
-        <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
-          AI Implementers Academy
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-900">
-          AI Use-Case Tracker
-        </h1>
-        <p className="mt-4 text-lg text-slate-600">Project setup is ready.</p>
+    <main className="auth-state-page">
+      <section className="auth-state-panel" role="status" aria-live="polite">
+        <h1>Checking your account…</h1>
+        <p>Your workspace will open after the session and profile are verified.</p>
       </section>
     </main>
   )
+}
+
+export default function HomePage() {
+  const auth = useAuth()
+  const identity = getVerifiedIdentity(auth)
+
+  if (auth.status === 'unauthenticated') return <Navigate to="/login" replace />
+  if (auth.status === 'loading') return <CheckingSession />
+  if (!identity) return <AuthRecoveryPage />
+
+  return <Navigate to={getWorkspacePath(identity.role)} replace />
 }
