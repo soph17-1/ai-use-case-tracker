@@ -15,11 +15,23 @@ export function employeeCredentials(slot) {
   }
 }
 
+export function managerCredentials() {
+  return {
+    email: testEnvironment('PLAYWRIGHT_MANAGER_EMAIL'),
+    password: testEnvironment('PLAYWRIGHT_MANAGER_PASSWORD'),
+  }
+}
+
 export function hasEmployeeTestAccounts() {
   const first = employeeCredentials('A')
   const second = employeeCredentials('B')
   return Boolean(first.email && first.password && second.email && second.password)
     && first.email.toLowerCase() !== second.email.toLowerCase()
+}
+
+export function hasManagerTestAccount() {
+  const credentials = managerCredentials()
+  return Boolean(credentials.email && credentials.password)
 }
 
 export function createSupabaseTestClient() {
@@ -63,6 +75,23 @@ export async function signedInClient(slot) {
     throw new Error('Playwright ownership accounts must have the employee role.')
   }
   return { client, userId: data.user.id }
+}
+
+export async function signedInManagerClient() {
+  const credentials = managerCredentials()
+  const client = createSupabaseTestClient()
+  const { data, error } = await client.auth.signInWithPassword(credentials)
+  if (error) throw new Error('Could not sign in to the dedicated Playwright manager account.')
+  const { data: profile, error: profileError } = await client
+    .from('profiles')
+    .select('id, full_name, department_id, role')
+    .eq('id', data.user.id)
+    .single()
+  if (profileError || !profile) {
+    await client.auth.signOut()
+    throw new Error('Could not verify the dedicated Playwright manager profile.')
+  }
+  return { client, userId: data.user.id, profile }
 }
 
 export async function cleanupTestCases(client, userId, titles) {
