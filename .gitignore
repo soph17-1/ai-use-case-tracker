@@ -10,6 +10,8 @@ docs/
 node_modules/
 dist/
 dist-ssr/
+playwright-report/
+test-results/
 
 # Local editor and operating system files.
 .DS_Store
