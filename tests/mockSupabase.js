@@ -97,12 +97,23 @@ export function createMockSupabaseState({ includeFeedback = false } = {}) {
 
   return {
     casesByOwner,
+    departments: [
+      { id: mockDepartmentId, name: 'Finance' },
+      { id: '30000000-0000-4000-8000-000000000005', name: 'Marketing' },
+    ],
     failNextPost: false,
     failNextPatch: false,
     failNextDelete: false,
     failNextReviewPatch: false,
     noRowsNextReviewPatch: false,
     reviewUpdateCount: 0,
+    dashboardReadCount: 0,
+    dashboardPageIds: [],
+    failDashboardAtOffset: null,
+    truncateDashboardAtOffset: null,
+    duplicateDashboardAtOffset: null,
+    changeDashboardAfterFirstPage: false,
+    changeDashboardCountAfterFirstPage: false,
   }
 }
 
@@ -173,10 +184,7 @@ export async function installMockSupabase(page, state) {
     }
 
     if (table === 'departments' && request.method() === 'GET') {
-      return sendJson(route, 200, [
-        { id: mockDepartmentId, name: 'Finance' },
-        { id: '30000000-0000-4000-8000-000000000005', name: 'Marketing' },
-      ])
+      return sendJson(route, 200, state.departments)
     }
 
     if (table === 'manager_list_use_cases' && request.method() === 'POST') {
@@ -213,10 +221,71 @@ export async function installMockSupabase(page, state) {
 
     const ownedCases = state.casesByOwner.get(employee.id)
     if (request.method() === 'GET') {
-      const rows = [...ownedCases]
+      const managerDashboardRequest = employee.role === 'manager' && !ownerId && !rowId
+      let rows = managerDashboardRequest
+        ? [...state.casesByOwner.values()].flat()
+        : [...ownedCases]
+      rows = rows
         .filter((record) => !rowId || record.id === rowId)
-        .sort((left, right) => right.created_at.localeCompare(left.created_at))
-      return sendJson(route, 200, rows)
+        .sort((left, right) => right.created_at.localeCompare(left.created_at) || right.id.localeCompare(left.id))
+
+      if (!managerDashboardRequest) return sendJson(route, 200, rows)
+
+      const rangeHeader = request.headers().range || '0-99'
+      const [rangeStart, rangeEnd] = rangeHeader.split('-').map(Number)
+      const queryOffset = Number(url.searchParams.get('offset'))
+      const queryLimit = Number(url.searchParams.get('limit'))
+      const offset = Number.isInteger(queryOffset) ? queryOffset : Number.isInteger(rangeStart) ? rangeStart : 0
+      const end = Number.isInteger(queryLimit) ? offset + queryLimit - 1 : Number.isInteger(rangeEnd) ? rangeEnd : offset + 99
+      state.dashboardReadCount += 1
+      if (state.failDashboardAtOffset === offset) {
+        return sendJson(route, 500, { message: 'Mock dashboard page failure.' })
+      }
+
+      const total = rows.length
+      let page = rows.slice(offset, end + 1)
+      if (state.truncateDashboardAtOffset === offset) {
+        page = page.slice(0, Math.max(0, page.length - 1))
+      }
+      if (state.duplicateDashboardAtOffset === offset) page = rows.slice(0, page.length)
+      state.dashboardPageIds.push(page.map((record) => record.id))
+      const response = await route.fulfill({
+        status: 206,
+        headers: {
+          ...corsHeaders,
+          'content-type': 'application/json',
+          'content-range': total === 0
+            ? '*/0'
+            : `${offset}-${Math.min(total - 1, offset + page.length - 1)}/${total}`,
+        },
+        body: JSON.stringify(page),
+      })
+      if (offset === 0 && state.changeDashboardAfterFirstPage) {
+        state.changeDashboardAfterFirstPage = false
+        const record = rows[0]
+        if (record) {
+          record.hours_saved_per_week = Number(record.hours_saved_per_week) + 1
+          record.updated_at = new Date(Date.parse(record.updated_at || record.created_at) + 1000).toISOString()
+        }
+      }
+      if (offset === 0 && state.changeDashboardCountAfterFirstPage) {
+        state.changeDashboardCountAfterFirstPage = false
+        const owner = mockEmployees.A
+        state.casesByOwner.get(owner.id).push({
+          id: '79999999-0000-4000-8000-000000000001',
+          user_id: owner.id,
+          title: 'Concurrent dashboard record',
+          problem: 'Inserted during pagination test.',
+          ai_tool: 'Other',
+          department_id: mockDepartmentId,
+          hours_saved_per_week: 0,
+          status: 'Idea',
+          manager_comment: null,
+          created_at: '2026-12-15T12:00:00.000Z',
+          updated_at: '2026-12-15T12:00:00.000Z',
+        })
+      }
+      return response
     }
 
     if (request.method() === 'POST') {
