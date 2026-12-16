@@ -6,6 +6,8 @@ import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
 import { useAuthOperation, useLogout } from './useLogout.js'
 
 const verificationTimeoutMs = 15000
+const publicDemoManagerEmail = "jordan.lee.manager.demo@example.com"
+const publicDemoManagerPassword = "EKhG-FpH6crf_bQ4E1kJQMb2Dgq6n5Sa1i9r6RrVNvwDr_bd"
 
 function Message({ title, children, action, error = false }) {
   return (
@@ -32,6 +34,7 @@ export default function LoginPage() {
   const [formError, setFormError] = useState('')
   const [attempt, setAttempt] = useState({ status: 'idle', userId: null })
   const [focusTarget, setFocusTarget] = useState('')
+  const [demoCopyStatus, setDemoCopyStatus] = useState('')
   const mountedRef = useRef(false)
   const requestIdRef = useRef(0)
   const submitLockRef = useRef(false)
@@ -136,6 +139,16 @@ export default function LoginPage() {
     const firstInvalid = errors.email ? 'email' : errors.password ? 'password' : ''
     setFocusTarget(firstInvalid)
     return Object.keys(errors).length === 0
+  }
+
+  async function copyDemoCredential(label, value) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(value)
+      setDemoCopyStatus(`${label} copied.`)
+    } catch {
+      setDemoCopyStatus(`Could not copy ${label.toLowerCase()}. Select and copy the displayed value instead.`)
+    }
   }
 
   function canRetryProfile() {
@@ -362,6 +375,33 @@ export default function LoginPage() {
             {attempt.status === 'submitting' ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        <section className="demo-credentials" aria-labelledby="demo-credentials-title">
+          <h2 id="demo-credentials-title">Public demo manager credentials</h2>
+          <p className="demo-credentials__notice">
+            These credentials are public. Anyone can use manager features and view all use cases. Use only fictional or test data.
+          </p>
+          <dl className="demo-credentials__list">
+            <div className="demo-credentials__row">
+              <div>
+                <dt>Email</dt>
+                <dd className="demo-credentials__value">{publicDemoManagerEmail}</dd>
+              </div>
+              <button className="signup-button signup-button--secondary demo-credentials__copy" type="button" onClick={() => copyDemoCredential('Email', publicDemoManagerEmail)}>
+                Copy demo email
+              </button>
+            </div>
+            <div className="demo-credentials__row">
+              <div>
+                <dt>Password</dt>
+                <dd className="demo-credentials__value">{publicDemoManagerPassword}</dd>
+              </div>
+              <button className="signup-button signup-button--secondary demo-credentials__copy" type="button" onClick={() => copyDemoCredential('Password', publicDemoManagerPassword)}>
+                Copy demo password
+              </button>
+            </div>
+          </dl>
+          <p className="demo-credentials__copy-status" role="status" aria-live="polite">{demoCopyStatus}</p>
+        </section>
         <p className="signup-panel__footer">Need an account? <Link to="/signup">Create an account</Link>. <Link to="/">Project home</Link></p>
       </section>
     </main>
