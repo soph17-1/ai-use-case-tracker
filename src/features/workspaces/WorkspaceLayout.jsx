@@ -16,9 +16,14 @@ export function WorkspaceLayout({ identity, children }) {
             Employee workspace
           </NavLink>
           {isManager && (
-            <NavLink to="/manager" className={({ isActive }) => isActive ? 'workspace-nav__link is-active' : 'workspace-nav__link'}>
-              Manager workspace
-            </NavLink>
+            <>
+              <NavLink end to="/manager" className={({ isActive }) => isActive ? 'workspace-nav__link is-active' : 'workspace-nav__link'}>
+                Manager Review
+              </NavLink>
+              <NavLink to="/manager/dashboard" className={({ isActive }) => isActive ? 'workspace-nav__link is-active' : 'workspace-nav__link'}>
+                Manager Dashboard
+              </NavLink>
+            </>
           )}
         </nav>
         <div className="workspace-account">

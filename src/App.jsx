@@ -8,6 +8,7 @@ import AuthRecoveryPage from './features/auth/AuthRecoveryPage.jsx'
 import AccessDeniedPage from './features/workspaces/AccessDeniedPage.jsx'
 import EmployeeWorkspacePage from './features/workspaces/EmployeeWorkspacePage.jsx'
 import ManagerWorkspacePage from './features/workspaces/ManagerWorkspacePage.jsx'
+import ManagerDashboardPage from './features/workspaces/ManagerDashboardPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/employee" element={<EmployeeWorkspacePage />} />
           <Route element={<RequireRole allowedRoles={['manager']} />}>
             <Route path="/manager" element={<ManagerWorkspacePage />} />
+            <Route path="/manager/dashboard" element={<ManagerDashboardPage />} />
           </Route>
           <Route path="/access-denied" element={<AccessDeniedPage />} />
         </Route>
