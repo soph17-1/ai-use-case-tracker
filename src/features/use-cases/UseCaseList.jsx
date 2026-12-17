@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function formatHours(value) {
   const number = Number(value)
@@ -10,7 +10,7 @@ function StatusLabel({ status }) {
   return <span className={`use-case-status use-case-status--${statusClass}`}>{status}</span>
 }
 
-function UseCaseActions({ useCase, onEdit, onDelete, isBusy, placement }) {
+function UseCaseActions({ useCase, onEdit, onDelete, onRequestDesktopDelete, isBusy, placement }) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -38,7 +38,7 @@ function UseCaseActions({ useCase, onEdit, onDelete, isBusy, placement }) {
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z" /><path d="m14.8 5.7 3.5 3.5" /></svg>
             <span>Edit</span>
           </button>
-          <button className="use-case-icon-action use-case-icon-action--danger" type="button" onClick={() => setIsConfirmingDelete(true)} disabled={isBusy} aria-label={`Delete use case: ${useCase.title}`}>
+          <button className="use-case-icon-action use-case-icon-action--danger" type="button" onClick={() => placement === 'desktop' ? onRequestDesktopDelete(useCase) : setIsConfirmingDelete(true)} disabled={isBusy} aria-label={`Delete use case: ${useCase.title}`}>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5" /></svg>
             <span>Delete</span>
           </button>
@@ -92,6 +92,61 @@ export default function UseCaseList({
   onEmptyCreate,
   canCreate,
 }) {
+  const [pendingDesktopDelete, setPendingDesktopDelete] = useState(null)
+  const [desktopDeleteBusy, setDesktopDeleteBusy] = useState(false)
+  const [desktopDeleteError, setDesktopDeleteError] = useState('')
+  const desktopDeleteDialog = useRef(null)
+  const desktopDeleteCancel = useRef(null)
+  const deleteTrigger = useRef(null)
+
+  useEffect(() => {
+    const dialog = desktopDeleteDialog.current
+    if (!dialog) return
+    if (pendingDesktopDelete && !dialog.open) {
+      dialog.showModal()
+      desktopDeleteCancel.current?.focus()
+    } else if (!pendingDesktopDelete && dialog.open) {
+      dialog.close()
+    }
+  }, [pendingDesktopDelete])
+
+  function requestDesktopDelete(useCase) {
+    deleteTrigger.current = document.activeElement
+    setDesktopDeleteError('')
+    setPendingDesktopDelete(useCase)
+  }
+
+  function closeDesktopDelete() {
+    if (desktopDeleteBusy) return
+    setPendingDesktopDelete(null)
+    setDesktopDeleteError('')
+    requestAnimationFrame(() => {
+      if (deleteTrigger.current?.isConnected) deleteTrigger.current.focus()
+      else focusWorkspaceFallback()
+    })
+  }
+
+  function focusWorkspaceFallback() {
+    const fallback = document.getElementById('use-cases-list-title') || document.getElementById('employee-workspace-title')
+    if (!fallback) return
+    fallback.setAttribute('tabindex', '-1')
+    fallback.focus()
+  }
+
+  async function confirmDesktopDelete() {
+    if (desktopDeleteBusy || !pendingDesktopDelete) return
+    setDesktopDeleteBusy(true)
+    setDesktopDeleteError('')
+    const result = await onDelete(pendingDesktopDelete.id)
+    setDesktopDeleteBusy(false)
+    if (result?.ok) {
+      setPendingDesktopDelete(null)
+      requestAnimationFrame(focusWorkspaceFallback)
+    } else {
+      setDesktopDeleteError(result?.message || 'This use case was not deleted. Try again.')
+    }
+  }
+
   if (useCases.length === 0) {
     return (
       <section className="use-cases-empty" aria-labelledby="use-cases-empty-title">
@@ -151,7 +206,7 @@ export default function UseCaseList({
                   <td><StatusLabel status={useCase.status} /></td>
                   <td className="use-case-table__feedback">{feedback || <span aria-label="No manager feedback yet">—</span>}</td>
                   <td>
-                    <UseCaseActions useCase={useCase} onEdit={onEdit} onDelete={onDelete} isBusy={isBusy} placement="desktop" />
+                    <UseCaseActions useCase={useCase} onEdit={onEdit} onDelete={onDelete} onRequestDesktopDelete={requestDesktopDelete} isBusy={isBusy} placement="desktop" />
                   </td>
                 </tr>
               )
@@ -171,6 +226,32 @@ export default function UseCaseList({
           />
         ))}
       </ul>
+      <dialog
+        ref={desktopDeleteDialog}
+        className="use-case-delete-dialog"
+        aria-labelledby="desktop-delete-title"
+        aria-describedby="desktop-delete-record desktop-delete-warning"
+        onCancel={(event) => { event.preventDefault(); closeDesktopDelete() }}
+        onClick={(event) => { if (event.target === desktopDeleteDialog.current) closeDesktopDelete() }}
+      >
+        {pendingDesktopDelete && <>
+          <button className="use-case-delete-dialog__close" type="button" aria-label="Close delete confirmation" onClick={closeDesktopDelete} disabled={desktopDeleteBusy}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+          <div className="use-case-delete-dialog__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5" /></svg>
+          </div>
+          <h2 id="desktop-delete-title">Delete use case?</h2>
+          <p className="use-case-delete-dialog__lead">Are you sure you want to permanently delete</p>
+          <p id="desktop-delete-record" className="use-case-delete-dialog__record">{pendingDesktopDelete.title}?</p>
+          <p id="desktop-delete-warning" className="use-case-delete-dialog__warning">This action cannot be undone.</p>
+          {desktopDeleteError && <p className="use-case-form-error" role="alert">{desktopDeleteError}</p>}
+          <div className="use-case-delete-dialog__footer">
+            <button ref={desktopDeleteCancel} className="use-cases-secondary-action" type="button" onClick={closeDesktopDelete} disabled={desktopDeleteBusy}>Cancel</button>
+            <button className="use-cases-danger-action" type="button" onClick={confirmDesktopDelete} disabled={desktopDeleteBusy}>{desktopDeleteBusy ? 'Deleting…' : 'Delete permanently'}</button>
+          </div>
+        </>}
+      </dialog>
     </section>
   )
 }

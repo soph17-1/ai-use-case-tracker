@@ -380,7 +380,10 @@ test.describe('mocked Manager Review scenarios', () => {
     const editedEntry = employeeTableRow(page, editedTitle)
     await expect(editedEntry.getByRole('rowheader', { name: editedTitle })).toBeVisible()
     await editedEntry.getByRole('button', { name: `Delete use case: ${editedTitle}` }).click()
-    await editedEntry.getByRole('button', { name: 'Delete permanently' }).click()
+    const deleteDialog = page.getByRole('dialog', { name: 'Delete use case?' })
+    await expect(deleteDialog).toContainText(editedTitle)
+    await deleteDialog.getByRole('button', { name: 'Delete permanently' }).click()
+    await expect(deleteDialog).not.toBeVisible()
     await expect(editedEntry.getByRole('rowheader', { name: editedTitle })).toHaveCount(0)
   })
 
