@@ -213,6 +213,27 @@ Security must be enforced in Supabase, not only by hiding frontend controls.
 
 ## Testing requirements
 
+### Playwright isolation and live-test approval
+
+- `npm run test:e2e` and `npm run test:e2e:mocked` run only mocked specs from
+  `tests/mocked/`. Never use an unfiltered Playwright command as the default
+  verification path.
+- Live-account and live-database specs belong only in `tests/live/` and use
+  `playwright.live.config.js`. Running any live test or creating a direct
+  Supabase test client requires explicit user approval for that run. The
+  command-line opt-in is an additional safeguard, not a substitute for user
+  approval, and it must never be read from `.env`.
+- Before running tests, inspect the selected Playwright config, test discovery
+  output, imported helpers, and any `route.fetch()` / `route.continue()` use.
+  Mocked specs must not construct direct Supabase clients or pass mocked
+  Supabase requests through to a backend.
+- Mocked test startup uses dummy localhost Supabase settings, refuses to reuse
+  an existing development server, and blocks unexpected external browser
+  requests. Keep those fail-closed safeguards enabled.
+- Report the exact command and whether it ran mocked or live scenarios. Never
+  describe a mixed or live-capable run as mocked-only; report deviations and
+  cleanup evidence precisely.
+
 Test every database security rule with the relevant employee and manager
 accounts. At minimum, verify:
 

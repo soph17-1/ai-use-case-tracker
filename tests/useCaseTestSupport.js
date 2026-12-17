@@ -35,6 +35,13 @@ export function hasManagerTestAccount() {
 }
 
 export function createSupabaseTestClient() {
+  if (
+    process.env.PLAYWRIGHT_MODE !== 'live'
+    || process.env.PLAYWRIGHT_LIVE_SUPABASE_OPT_IN !== 'I_APPROVE_LIVE_SUPABASE_TESTS'
+  ) {
+    throw new Error('Direct Supabase test clients are disabled. Select the live config and explicitly opt in first.')
+  }
+
   const url = testEnvironment('VITE_SUPABASE_URL')
   const anonKey = testEnvironment('VITE_SUPABASE_ANON_KEY')
   if (!url || !anonKey) throw new Error('Supabase test configuration is missing.')
@@ -58,6 +65,16 @@ export async function loginInBrowser(page, credentials) {
   await page.getByLabel('Password', { exact: true }).fill(credentials.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.locator('.workspace-main').waitFor()
+}
+
+export function employeeTableRow(page, title) {
+  const table = page.getByRole('table', { name: /Your AI use cases, newest first/ })
+  return table.getByRole('row').filter({ hasText: title })
+}
+
+export function employeeMobileCard(page, title) {
+  const list = page.getByRole('list', { name: 'My use cases' })
+  return list.getByRole('listitem').filter({ hasText: title })
 }
 
 export async function signedInClient(slot) {

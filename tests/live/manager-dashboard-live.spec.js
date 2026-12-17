@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { DASHBOARD_AI_TOOLS, DASHBOARD_STATUSES } from '../src/features/dashboard/managerDashboardMetrics.js'
+import { DASHBOARD_AI_TOOLS, DASHBOARD_STATUSES } from '../../src/features/dashboard/managerDashboardMetrics.js'
 import {
   employeeCredentials,
   hasEmployeeTestAccounts,
@@ -8,7 +8,7 @@ import {
   signedInClient,
   signedInManagerClient,
   managerCredentials,
-} from './useCaseTestSupport.js'
+} from '../useCaseTestSupport.js'
 
 const liveTestAccountsAvailable = hasEmployeeTestAccounts() && hasManagerTestAccount()
 const PAGE_SIZE = 100

@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { useLogout } from './useLogout.js'
 import { getVerifiedIdentity, getWorkspacePath } from './identity.js'
+import AuthLayout from './AuthLayout.jsx'
 
 function LogoutAction() {
   const logout = useLogout()
@@ -56,7 +57,7 @@ export default function AuthRecoveryPage() {
   if (identity) return <Navigate to={getWorkspacePath(identity.role)} replace />
 
   return (
-    <main className="auth-state-page">
+    <AuthLayout page="recovery" compact>
       <section className="auth-state-panel" aria-labelledby="recovery-title">
         <h1 id="recovery-title">
           {isLoading
@@ -103,6 +104,6 @@ export default function AuthRecoveryPage() {
           )}
         </div>
       </section>
-    </main>
+    </AuthLayout>
   )
 }

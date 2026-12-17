@@ -92,8 +92,10 @@ export default function UseCaseForm({
             name="title"
             value={values.title}
             onChange={updateField}
+            autoFocus
             required
             autoComplete="off"
+            placeholder="Enter a short, clear title…"
             aria-invalid={Boolean(errors.title)}
             aria-describedby={errors.title ? 'use-case-title-error' : undefined}
           />
@@ -110,6 +112,7 @@ export default function UseCaseForm({
             onChange={updateField}
             rows={5}
             required
+            placeholder="Describe the task, challenge, or process you want to improve with AI…"
             aria-invalid={Boolean(errors.problem)}
             aria-describedby={errors.problem ? 'use-case-problem-error' : undefined}
           />
@@ -177,6 +180,7 @@ export default function UseCaseForm({
             min="0"
             step="any"
             inputMode="decimal"
+            placeholder="e.g. 2.5"
             value={values.hours_saved_per_week}
             onChange={updateField}
             required
@@ -191,7 +195,7 @@ export default function UseCaseForm({
 
         <div className="use-case-form-actions">
           <button className="use-cases-primary-action" type="submit" disabled={isSubmitting || departmentUnavailable}>
-            {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Create use case'}
+            {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Save use case'}
           </button>
           <button className="use-cases-secondary-action" type="button" onClick={onCancel} disabled={isSubmitting}>
             Cancel

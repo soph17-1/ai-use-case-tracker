@@ -101,6 +101,9 @@ export function createMockSupabaseState({ includeFeedback = false } = {}) {
       { id: mockDepartmentId, name: 'Finance' },
       { id: '30000000-0000-4000-8000-000000000005', name: 'Marketing' },
     ],
+    departmentReadDelayMs: 0,
+    failDepartmentReads: false,
+    failNextSignup: false,
     failNextPost: false,
     failNextPatch: false,
     failNextDelete: false,
@@ -150,6 +153,14 @@ export async function installMockSupabase(page, state) {
       })
     }
 
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/signup')) {
+      if (state.failNextSignup) {
+        state.failNextSignup = false
+        return sendJson(route, 400, { code: 'signup_failed', message: 'Mocked signup failure.' })
+      }
+      return sendJson(route, 400, { code: 'signup_not_fixture', message: 'This mocked suite does not create accounts.' })
+    }
+
     if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/logout')) {
       return sendJson(route, 200, {})
     }
@@ -162,6 +173,16 @@ export async function installMockSupabase(page, state) {
 
     const url = new URL(request.url())
     const table = url.pathname.split('/').at(-1)
+    if (table === 'departments' && request.method() === 'GET') {
+      if (state.departmentReadDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, state.departmentReadDelayMs))
+      }
+      if (state.failDepartmentReads) {
+        return sendJson(route, 500, { message: 'Mocked department read failure.' })
+      }
+      return sendJson(route, 200, state.departments)
+    }
+
     const token = request.headers().authorization?.replace(/^Bearer\s+/i, '') || ''
     let tokenUserId = null
     try {
@@ -181,10 +202,6 @@ export async function installMockSupabase(page, state) {
         role: employee.role || 'employee',
         created_at: '2026-12-01T12:00:00.000Z',
       }])
-    }
-
-    if (table === 'departments' && request.method() === 'GET') {
-      return sendJson(route, 200, state.departments)
     }
 
     if (table === 'manager_list_use_cases' && request.method() === 'POST') {

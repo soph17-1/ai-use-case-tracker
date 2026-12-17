@@ -1,6 +1,6 @@
-export default function DashboardBarList({ items, labelKey, valueKey, formatValue, maximum }) {
+export default function DashboardBarList({ items, labelKey, valueKey, formatValue, maximum, tone = 'terracotta' }) {
   return (
-    <ol className="dashboard-bars">
+    <ol className={`dashboard-bars dashboard-bars--${tone}`}>
       {items.map((item) => {
         const value = item[valueKey]
         const width = maximum > 0 ? `${(value / maximum) * 100}%` : '0%'

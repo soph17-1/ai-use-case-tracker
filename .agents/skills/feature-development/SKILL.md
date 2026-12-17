@@ -45,6 +45,25 @@ Wait for explicit approval before implementation. Approval to edit instructions 
 
 ## 5. Test efficiently and in isolation
 
+- Use `npm run test:e2e` or `npm run test:e2e:mocked` for mocked-only Playwright
+  verification. Before running any test command, inspect the selected config,
+  discovered test list, and imported helpers; do not assume a spec is mocked
+  from its filename or enclosing describe alone.
+- Keep mocked specs in `tests/mocked/` and live Supabase specs in `tests/live/`
+  with separate Playwright configs. Mock mode must override Supabase settings
+  with dummy localhost values, reject reuse of an existing dev server, block
+  unexpected external browser requests, and reject direct Supabase test-client
+  creation. Never use `route.fetch()` or `route.continue()` to pass a mocked
+  Supabase request to a backend.
+- Running any live test or creating a direct Supabase test client requires
+  explicit user approval for that run, plus the separate command-line opt-in.
+  The opt-in is not approval and must come from the process environment, never
+  `.env`. Do not run live tests to demonstrate that the guard works; verify
+  refusal with the opt-in absent.
+- Report the exact test command and its mocked/live scope. If a mixed or live
+  suite runs accidentally, stop further test execution, disclose it, inspect
+  available logs and cleanup code, and do not claim current database cleanup
+  without explicit evidence.
 - Reuse previously accepted test evidence when the relevant code and environment have not changed. Prioritize realistic user scenarios and assignment acceptance requirements; avoid expanding test scope without a reason.
 - Prefer autonomous headless Playwright tests. Reuse the existing setup; if none exists, propose the smallest useful setup before adding dependencies or broad test infrastructure.
 - Cover relevant user paths, validation, loading/error states, responsive behavior, and role boundaries. For security changes, test permitted and denied operations against the database with relevant roles, not only rendered controls.

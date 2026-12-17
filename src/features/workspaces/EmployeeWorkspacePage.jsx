@@ -185,15 +185,15 @@ export default function EmployeeWorkspacePage() {
   const visibleWorkspace = workspace.userId === userId
 
   return (
-    <main className="workspace-main" aria-labelledby="employee-workspace-title">
+    <main className={`workspace-main employee-workspace${formMode ? ' has-form' : ''}`} aria-labelledby="employee-workspace-title">
       <div className="workspace-heading use-cases-heading">
         <div>
-          <h1 id="employee-workspace-title">My Use Cases</h1>
-          <p>Record how you use AI at work and track manager feedback.</p>
+          <h1 id="employee-workspace-title">My use cases</h1>
+          <p>Track how you use AI in your daily work.</p>
         </div>
-        {!formMode && visibleWorkspace && workspace.status === 'ready' && workspace.useCases.length > 0 && (
-          <button className="use-cases-primary-action" type="button" onClick={() => setFormMode({ mode: 'create' })}>
-            Add a use case
+        {!formMode && visibleWorkspace && workspace.status === 'ready' && (
+          <button className="use-cases-primary-action" type="button" aria-label="Add a use case" onClick={() => setFormMode({ mode: 'create' })}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg> Add use case
           </button>
         )}
       </div>
@@ -206,8 +206,27 @@ export default function EmployeeWorkspacePage() {
           <button className="use-cases-secondary-action" type="button" onClick={retryLoading}>Try again</button>
         </section>
       ) : (
-        <>
+        <div className={`employee-workspace__content${formMode ? ' employee-workspace__content--form-open' : ''}`}>
+          <div className="employee-workspace__list">
+            <UseCaseList
+              useCases={workspace.useCases}
+              departmentsById={departmentsById}
+              isBusy={isMutationBusy}
+              onEdit={(useCase) => setFormMode({ mode: 'edit', useCase })}
+              onDelete={async (useCaseId) => {
+                try {
+                  await handleDelete(useCaseId)
+                  return { ok: true }
+                } catch {
+                  return { ok: false, message: 'This use case was not deleted. Check your connection and try again.' }
+                }
+              }}
+              onEmptyCreate={() => setFormMode({ mode: 'create' })}
+              canCreate
+            />
+          </div>
           {formMode && (
+            <div className="employee-workspace__form">
             <UseCaseForm
               key={formMode.useCase?.id ?? 'new'}
               mode={formMode.mode}
@@ -221,29 +240,14 @@ export default function EmployeeWorkspacePage() {
                 : handleCreate}
               onCancel={() => setFormMode(null)}
             />
+            </div>
           )}
 
           {workspace.departmentError && !formMode && (
             <p className="use-cases-feedback use-cases-feedback--error" role="status">{workspace.departmentError}</p>
           )}
 
-          <UseCaseList
-            useCases={workspace.useCases}
-            departmentsById={departmentsById}
-            isBusy={isMutationBusy}
-            onEdit={(useCase) => setFormMode({ mode: 'edit', useCase })}
-            onDelete={async (useCaseId) => {
-              try {
-                await handleDelete(useCaseId)
-                return { ok: true }
-              } catch {
-                return { ok: false, message: 'This use case was not deleted. Check your connection and try again.' }
-              }
-            }}
-            onEmptyCreate={() => setFormMode({ mode: 'create' })}
-            canCreate
-          />
-        </>
+        </div>
       )}
     </main>
   )
