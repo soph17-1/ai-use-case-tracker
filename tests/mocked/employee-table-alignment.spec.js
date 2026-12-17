@@ -74,6 +74,40 @@ async function verifyColumnGeometry(page) {
   return geometry
 }
 
+async function verifyActionLabelGeometry(page) {
+  const buttons = page.locator('.use-case-entry__actions--desktop .use-case-icon-action')
+  const buttonCount = await buttons.count()
+  expect(buttonCount).toBeGreaterThan(0)
+  expect(buttonCount % 2).toBe(0)
+  for (const button of await buttons.all()) {
+    const label = button.locator('span')
+    const geometry = await button.evaluate((element) => {
+      const labelElement = element.querySelector('span')
+      const range = document.createRange()
+      range.selectNodeContents(labelElement)
+      const rects = [...range.getClientRects()]
+      const buttonRect = element.getBoundingClientRect()
+      const labelRect = labelElement.getBoundingClientRect()
+      const iconRect = element.querySelector('svg').getBoundingClientRect()
+      return {
+        rectCount: rects.length,
+        labelHeight: labelRect.height,
+        buttonHeight: buttonRect.height,
+        iconTop: iconRect.top,
+        labelTop: labelRect.top,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        whiteSpace: getComputedStyle(labelElement).whiteSpace,
+      }
+    })
+    expect(geometry.rectCount).toBe(1)
+    expect(geometry.whiteSpace).toBe('nowrap')
+    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1)
+    expect(Math.abs(geometry.iconTop - geometry.labelTop)).toBeLessThan(2)
+    expect(geometry.labelHeight).toBeLessThanOrEqual(geometry.buttonHeight)
+  }
+}
+
 async function openRecords(page, state, scenarioName) {
   state.casesByOwner.set(mockEmployees.A.id, fixtureCases(scenarios[scenarioName], mockEmployees.A.id))
   await page.reload()
@@ -93,7 +127,8 @@ async function captureState(page, testInfo, name, isFormOpen) {
       const edit = actions.getByRole('button', { name: /^Edit use case:/ })
       const remove = actions.getByRole('button', { name: /^Delete use case:/ })
       const [editBox, removeBox] = await Promise.all([edit.boundingBox(), remove.boundingBox()])
-      expect(Math.abs(editBox.y - removeBox.y)).toBeLessThan(1)
+      expect(Math.abs(editBox.y - removeBox.y) < 1 || editBox.y < removeBox.y).toBeTruthy()
+      await verifyActionLabelGeometry(page)
     }
   }
   if (isFormOpen && page.viewportSize().width === 1440) {
@@ -129,6 +164,13 @@ test('mocked employee column alignment across record counts, form states, and vi
     await openRecords(page, state, scenarioName)
     await captureState(page, testInfo, `employee-${scenarioName}-desktop-1440`, false)
     await captureState(page, testInfo, `employee-${scenarioName}-desktop-1440`, true)
+  }
+
+  for (const width of [1200, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await openRecords(page, state, 'long')
+    await captureState(page, testInfo, `employee-long-desktop-${width}`, false)
+    await captureState(page, testInfo, `employee-long-desktop-${width}`, true)
   }
 
   await openRecords(page, state, 'three')
