@@ -10,7 +10,7 @@ Use this skill for one approved feature at a time, including Employee Use Case M
 ## 1. Load only relevant instructions
 
 - Read applicable sections of `AGENTS.md`, `PRODUCT.md`, and `DESIGN.md`; inspect existing code and migrations before proposing changes.
-- Treat `docs/project-spec.txt` as the primary assignment requirements source when it is available. Its absence is a documented limitation: tell the user it is missing, rely only on requirements established by available project instructions, and request the specification if an important requirement cannot be established. Do not invent assignment requirements.
+- Treat `README.md`, `PRODUCT.md`, and `DESIGN.md` as the public product references. Inspect relevant implementation files when details are not documented. If requirements conflict or remain unclear, explain that before choosing an interpretation. Do not invent product behavior.
 - Preserve established architecture and conventions. Avoid unrelated files, new dependencies, optional stretch goals, and unapproved business rules.
 - Apply only the sections of this skill relevant to the current feature.
 
@@ -64,7 +64,7 @@ Wait for explicit approval before implementation. Approval to edit instructions 
   suite runs accidentally, stop further test execution, disclose it, inspect
   available logs and cleanup code, and do not claim current database cleanup
   without explicit evidence.
-- Reuse previously accepted test evidence when the relevant code and environment have not changed. Prioritize realistic user scenarios and assignment acceptance requirements; avoid expanding test scope without a reason.
+- Reuse previously accepted test evidence when the relevant code and environment have not changed. Prioritize realistic user scenarios and documented project acceptance criteria; avoid expanding test scope without a reason.
 - Prefer autonomous headless Playwright tests. Reuse the existing setup; if none exists, propose the smallest useful setup before adding dependencies or broad test infrastructure.
 - Cover relevant user paths, validation, loading/error states, responsive behavior, and role boundaries. For security changes, test permitted and denied operations against the database with relevant roles, not only rendered controls.
 - Keep tests deterministic and isolated. Use dedicated test accounts and clearly identified records; avoid production and real-user data. Clean up records and accounts in teardown/finally where supported, and prevent collisions in parallel runs.
@@ -76,7 +76,7 @@ Wait for explicit approval before implementation. Approval to edit instructions 
 
 Review the diff for approved scope, accidental secrets, correct data definitions and RLS behavior, role capabilities, accessible responsive states, meaningful tests, and migration safety. Never weaken tests to hide incorrect behavior.
 
-Record in the implementation report that this skill was applied, so its practical use is demonstrable for the assignment. Keep the report concise and classify each relevant check as **PASS**, **FAIL**, **INCONCLUSIVE**, or **NOT RUN**. Include changed files, checks run and observed results, remaining limitations, and required follow-up without repeating details unnecessarily.
+Record in the implementation report that this skill was applied so its use is clear to future contributors. Keep the report concise and classify each relevant check as **PASS**, **FAIL**, **INCONCLUSIVE**, or **NOT RUN**. Include changed files, checks run and observed results, remaining limitations, and required follow-up without repeating details unnecessarily.
 
 ## 7. Git and delivery checkpoints
 

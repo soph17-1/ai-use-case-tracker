@@ -6,7 +6,7 @@ Create a modern warm SaaS workspace that pairs the warmth of the product's exist
 
 The product should feel clear and dependable, with a warm and encouraging voice. Use an ivory canvas, clean near-white surfaces, terracotta actions, and sage supporting cues. Strong alignment and restrained surfaces should make employee and manager tasks easy to scan without feeling cramped.
 
-Use a light theme only. Preserve the existing product behavior, authentication architecture, route behavior, database logic, and homework scope.
+Use a light theme only. Preserve the existing product behavior, authentication architecture, route behavior, database logic, and documented product scope.
 
 ## Colors
 
@@ -150,7 +150,7 @@ Use the terracotta four-outline mark with its asymmetric 2×2 arrangement of rou
 - **Use-case counts by status:** count all use cases.
 - **Weekly hours saved by department:** include all use cases.
 - **Most-used AI tools:** count all use cases.
-- Keep summaries concise and avoid adding metrics or interpretations beyond the homework scope.
+- Keep summaries concise and avoid adding metrics or interpretations beyond the documented product scope.
 - Preserve the definitions and data access already enforced by the application and database.
 
 ### Employee Workspace
@@ -187,4 +187,4 @@ Use the terracotta four-outline mark with its asymmetric 2×2 arrangement of rou
 - Overly soft SaaS styling: excessive rounded cards, pastel washes, floating panels, and pill controls.
 - Overly dense enterprise styling: tiny text, heavy gridlines, crowded filters, and too many simultaneous metrics.
 - Color-only status communication, placeholder-only form labels, and icon-only actions without accessible names.
-- Unsupported productivity claims, invented testimonials, or metrics beyond the homework scope.
+- Unsupported productivity claims, invented testimonials, or metrics beyond the documented product scope.

@@ -9,7 +9,7 @@ Use when adding or changing a manager dashboard metric, card, table, or visualiz
 
 ## Workflow
 
-1. Verify the requested metric directly against `docs/project-spec.txt` and `PRODUCT.md`. Record its population, status scope, unit, and aggregation. If the sources are ambiguous or conflict, report that before choosing a definition.
+1. Verify the requested metric against `PRODUCT.md`, `README.md`, and the relevant implementation. Record its population, status scope, unit, and aggregation. If the sources are ambiguous or conflict, report that before choosing a definition.
 2. Inspect the existing dashboard, React components, Supabase service, manager RPC, and database authorization. Reuse the authenticated manager data path and department lookup. Establish that retrieval is complete: inspect response limits and pagination behavior, and use stable pagination or an authorized aggregate query if needed. Never present a truncated result as a complete metric.
 3. Put calculations in small reusable functions separate from presentation. Prefer a configurable React metric component with label, value, description, and unit props; keep domain-specific calculations outside that component.
 4. Follow `DESIGN.md`. For significant dashboard UI work, apply `$impeccable` in Operate mode. Use responsive, scan-friendly presentation, accessible labels, visible focus, and text/table equivalents for charts. Do not communicate meaning by color alone.

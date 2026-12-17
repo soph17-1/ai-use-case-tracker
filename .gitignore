@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Academy materials remain local.
+# Private project materials remain local.
 docs/
 
 # Dependencies and build output.

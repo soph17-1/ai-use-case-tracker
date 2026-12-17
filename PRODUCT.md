@@ -29,7 +29,7 @@ The product connects employee-submitted records with a manager review workflow a
 
 The app is used by employees and managers across departments. Employees submit and maintain their own records. Managers review records from all employees, filter the Manager Review page by status and department, and consult the separate Manager Dashboard page.
 
-The product must work responsively on desktop and mobile. The original homework scope requires email/password authentication and a dedicated demo manager account for evaluation. The login page must display that dedicated fictional demo manager account's email and password so the grader can test the manager role. The credentials must not be invented or provisioned as part of this document work; they will be chosen and provisioned deliberately during authentication testing. They must be demo-only credentials and must never be real-user credentials.
+The product supports email/password authentication and a dedicated public Demo Manager account. The Login page displays its email and password so visitors can explore manager functionality. These are fictional, demo-only credentials and must never be real-user credentials or reused for another account or service.
 
 ## Capabilities and Constraints
 
@@ -47,7 +47,7 @@ Required capabilities:
   - Use-case counts by status count all use cases.
   - Weekly hours saved by department includes all use cases.
   - Most-used AI tools counts all use cases.
-- At least 10 fictional sample use cases across at least 3 departments are required for the homework dashboard.
+- The sample dataset must include at least 10 fictional use cases across three or more departments; the current demonstration dataset contains 15 use cases across five departments.
 - A footer link to the project's GitHub repository is required.
 - Charts are optional. AI categorization and screenshot attachments are out of scope unless separately approved.
 
@@ -70,10 +70,10 @@ Interface copy should use plain language and neutral, respectful phrasing. Do no
 
 ## Evidence on Hand
 
-- The project specification and repository instructions define the required workflows, data fields, roles, and security constraints.
+- `README.md`, `AGENTS.md`, and this product brief describe the workflows, data fields, roles, and security constraints.
 - The database migrations define departments, profiles, use cases, profile creation, timestamps, RLS, and authorization.
-- The migrations seed department options. The homework requires at least 10 fictional sample use cases across at least 3 departments; those examples must be clearly treated as sample data.
-- No testimonials, measured company results, demo manager credentials, or organization brand assets have been supplied for this document work. Do not invent them.
+- The migrations seed department options. The separate demonstration seed contains 15 fictional use cases across five departments; present those records clearly as sample data.
+- Do not add testimonials, measured company results, or organization brand assets without substantiation. Demo Manager credentials belong on the Login page and should not be duplicated in product documentation.
 
 ## Product Principles
 
