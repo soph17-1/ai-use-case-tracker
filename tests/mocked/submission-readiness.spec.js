@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test'
-import { createMockSupabaseState, installMockSupabase, mockEmployees } from './mockSupabase.js'
-import { loginInBrowser } from './useCaseTestSupport.js'
+import { expect, test } from './fixtures.js'
+import { createMockSupabaseState, installMockSupabase, mockEmployees } from '../mockSupabase.js'
+import { loginInBrowser } from '../useCaseTestSupport.js'
 
 const repositoryUrl = 'https://github.com/soph17-1/ai-use-case-tracker'
 

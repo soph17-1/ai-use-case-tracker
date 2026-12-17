@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginInBrowser, testEnvironment } from './useCaseTestSupport.js'
+import { loginInBrowser, testEnvironment } from '../useCaseTestSupport.js'
 
 const demoCredentials = {
   email: testEnvironment('DEMO_MANAGER_EMAIL'),

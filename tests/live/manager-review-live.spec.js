@@ -9,7 +9,7 @@ import {
   managerCredentials,
   signedInClient,
   signedInManagerClient,
-} from './useCaseTestSupport.js'
+} from '../useCaseTestSupport.js'
 
 test.skip(
   !hasEmployeeTestAccounts() || !hasManagerTestAccount(),

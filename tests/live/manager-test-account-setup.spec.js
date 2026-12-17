@@ -3,7 +3,7 @@ import {
   createSupabaseTestClient,
   hasManagerTestAccount,
   managerCredentials,
-} from './useCaseTestSupport.js'
+} from '../useCaseTestSupport.js'
 
 test.skip(!hasManagerTestAccount(), 'Set the dedicated manager test credentials in ignored local .env first.')
 

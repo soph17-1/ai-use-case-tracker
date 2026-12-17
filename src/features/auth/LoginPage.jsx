@@ -4,6 +4,7 @@ import { useAuth } from '../../components/auth/AuthProvider.jsx'
 import { signInWithPassword } from './authService.js'
 import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
 import { useAuthOperation, useLogout } from './useLogout.js'
+import AuthLayout from './AuthLayout.jsx'
 
 const verificationTimeoutMs = 15000
 const publicDemoManagerEmail = "jordan.lee.manager.demo@example.com"
@@ -239,7 +240,7 @@ export default function LoginPage() {
   if (logout.isPending) {
     const requestTimedOut = logout.status === 'request-timeout'
     return (
-      <main className="signup-page">
+      <AuthLayout page="login" compact>
         <Message title={requestTimedOut ? 'Sign-out is still pending.' : 'Checking sign-out before continuing.'}>
           <p>
             {requestTimedOut
@@ -251,26 +252,26 @@ export default function LoginPage() {
             <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
           </div>
         </Message>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (authOperation.isPending) {
     const timedOut = ['request-timeout', 'verification-timeout', 'verification-error'].includes(authOperation.operation.status)
     return (
-      <main className="signup-page">
+      <AuthLayout page="login" compact>
         <Message title={timedOut ? 'Authentication is still being checked.' : 'Authentication is in progress.'} error={timedOut}>
           <p>{timedOut
             ? 'The original authentication operation may still affect this browser session. No second request was sent. Reload to check the current session before trying again.'
             : 'Wait for the current authentication operation and account verification to finish before starting another one.'}</p>
           {timedOut && <button className="signup-button signup-button--secondary mt-6" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
         </Message>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (auth.status === 'loading' && attempt.status === 'idle') {
-    return <main className="signup-page"><Message title="Checking your session…"><p>Sign in will be available when the current session check is complete.</p></Message></main>
+    return <AuthLayout page="login" compact><Message title="Checking your session…"><p>Sign in will be available when the current session check is complete.</p></Message></AuthLayout>
   }
 
   if (auth.status === 'authenticated' && attempt.status === 'idle') {
@@ -280,25 +281,25 @@ export default function LoginPage() {
   if (auth.status === 'profile-error' && attempt.status === 'idle') {
     const matchingSession = Boolean(auth.session?.user?.id && auth.session.user.id === auth.user?.id)
     return (
-      <main className="signup-page">
+      <AuthLayout page="login" compact>
         <Message title="We couldn’t verify your profile." error action={matchingSession ? <div className="mt-6 flex flex-wrap items-center gap-4"><button className="signup-button" type="button" onClick={auth.retryProfile}>Retry profile check</button><Link className="signup-text-button" to="/">Project home</Link></div> : <Link className="signup-button signup-button--secondary" to="/">Project home</Link>}>
           <p>Sign in is unavailable until the current account profile can be verified. {matchingSession ? 'Retry the profile check or return home.' : 'Return home to check the current account state.'}</p>
         </Message>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (auth.status === 'error' && attempt.status === 'idle') {
-    return <main className="signup-page"><Message title="We couldn’t check your session." error><p>Reload this page to check your sign-in state before continuing.</p><button className="signup-button signup-button--secondary" type="button" onClick={() => window.location.reload()}>Reload login</button></Message></main>
+    return <AuthLayout page="login" compact><Message title="We couldn’t check your session." error><p>Reload this page to check your sign-in state before continuing.</p><button className="signup-button signup-button--secondary" type="button" onClick={() => window.location.reload()}>Reload login</button></Message></AuthLayout>
   }
 
   if (attempt.status === 'request-timeout') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="login" compact>
         <Message title="Sign-in is taking longer than expected." error action={<div className="mt-6 flex flex-wrap items-center gap-4"><Link className="signup-button signup-button--secondary" to="/">Check project home</Link><button className="signup-text-button" type="button" onClick={() => window.location.reload()}>Reload login</button></div>}>
           <p>The sign-in request may still be completing. No second request was sent. Visit project home to check the current session, or reload this page before trying again.</p>
         </Message>
-      </main>
+      </AuthLayout>
     )
   }
 
@@ -316,25 +317,24 @@ export default function LoginPage() {
             ? 'We couldn’t confirm the current session.'
             : 'The sign-in session is no longer available.'
     return (
-      <main className="signup-page">
+      <AuthLayout page="login" compact>
         <Message title={title} error action={showRetry ? <div className="mt-6 flex flex-wrap items-center gap-4"><button className="signup-button" type="button" onClick={retryProfile}>Retry profile check</button><Link className="signup-text-button" to="/">Project home</Link></div> : <Link className="signup-button signup-button--secondary" to="/">Project home</Link>}>
           <p>{showRetry ? 'Retry checks the profile for this same session. Sign in will not be repeated.' : attempt.status === 'no-session' ? 'This page will not treat the account as signed in. No request was automatically repeated. Return home to check the current session before trying again.' : 'No request was automatically repeated. Return home to check the current account state, then try again if needed.'}</p>
         </Message>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (attempt.status === 'submitting' || attempt.status === 'verifying') {
-    return <main className="signup-page"><Message title={attempt.status === 'submitting' ? 'Signing you in…' : 'Verifying your profile…'}><p aria-live="polite">{attempt.status === 'submitting' ? 'Please wait while your account is checked.' : 'Access is ready after your employee or manager profile is confirmed.'}</p></Message></main>
+    return <AuthLayout page="login" compact><Message title={attempt.status === 'submitting' ? 'Signing you in…' : 'Verifying your profile…'}><p aria-live="polite">{attempt.status === 'submitting' ? 'Please wait while your account is checked.' : 'Access is ready after your employee or manager profile is confirmed.'}</p></Message></AuthLayout>
   }
 
   return (
-    <main className="signup-page">
-      <section className="signup-panel" aria-labelledby="login-title">
-        <p className="mb-5 text-sm font-semibold"><Link className="signup-text-button" to="/">AI Use-Case Tracker</Link></p>
+    <AuthLayout page="login">
+      <section className="auth-form-card" aria-labelledby="login-title">
         <header className="signup-panel__header">
-          <h1 id="login-title" className="signup-title">Sign in</h1>
-          <p>Use your work account to continue to the tracker.</p>
+          <h1 id="login-title" className="signup-title">Welcome back</h1>
+          <p>Sign in to your workspace.</p>
         </header>
         <form className="signup-form" onSubmit={handleSubmit} noValidate>
           <div className="signup-field">
@@ -344,6 +344,7 @@ export default function LoginPage() {
               id="login-email"
               name="email"
               type="email"
+              placeholder="you@example.com"
               ref={(element) => { fieldRefs.current.email = element }}
               value={email}
               onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: '' })); setFormError('') }}
@@ -360,6 +361,7 @@ export default function LoginPage() {
               id="login-password"
               name="password"
               type="password"
+              placeholder="Enter your password"
               ref={(element) => { fieldRefs.current.password = element }}
               value={password}
               onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: '' })); setFormError('') }}
@@ -376,7 +378,8 @@ export default function LoginPage() {
           </button>
         </form>
         <section className="demo-credentials" aria-labelledby="demo-credentials-title">
-          <h2 id="demo-credentials-title">Public demo manager credentials</h2>
+          <h2 id="demo-credentials-title">Explore the demo</h2>
+          <p className="demo-credentials__intro">Public Demo Manager credentials</p>
           <p className="demo-credentials__notice">
             These credentials are public. Anyone can use manager features and view all use cases. Use only fictional or test data.
           </p>
@@ -404,6 +407,6 @@ export default function LoginPage() {
         </section>
         <p className="signup-panel__footer">Need an account? <Link to="/signup">Create an account</Link>. <Link to="/">Project home</Link></p>
       </section>
-    </main>
+    </AuthLayout>
   )
 }

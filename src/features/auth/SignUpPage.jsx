@@ -5,6 +5,7 @@ import { getDepartments, signUpEmployee } from './authService.js'
 import GuestOnlyRoute from '../../components/auth/GuestOnlyRoute.jsx'
 import { getVerifiedIdentity } from './identity.js'
 import { useAuthOperation, useLogout } from './useLogout.js'
+import AuthLayout from './AuthLayout.jsx'
 
 const emptyForm = {
   fullName: '',
@@ -234,7 +235,7 @@ export default function SignUpPage() {
     if (!selectedDepartmentExists) errors.departmentId = 'Choose a department from the list.'
 
     setFieldErrors(errors)
-    const firstInvalid = ['fullName', 'email', 'password', 'departmentId']
+    const firstInvalid = ['fullName', 'email', 'departmentId', 'password']
       .find((fieldName) => errors[fieldName])
     setFocusTarget(firstInvalid ?? '')
     return !firstInvalid
@@ -327,7 +328,7 @@ export default function SignUpPage() {
   if (logout.isPending) {
     const requestTimedOut = logout.status === 'request-timeout'
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title={requestTimedOut ? 'Sign-out is still pending.' : 'Checking sign-out before continuing.'}>
           <p>
             {requestTimedOut
@@ -339,43 +340,43 @@ export default function SignUpPage() {
             <Link className="signup-text-button" to="/recovery">Open session recovery</Link>
           </div>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (authOperation.isPending) {
     const timedOut = ['request-timeout', 'verification-timeout', 'verification-error'].includes(authOperation.operation.status)
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title={timedOut ? 'Authentication is still being checked.' : 'Authentication is in progress.'} variant={timedOut ? 'error' : 'info'}>
           <p>{timedOut
             ? 'The original authentication operation may still affect this browser session. No second request was sent. Reload to check the current session before trying again.'
             : 'Wait for the current authentication operation and account verification to finish before starting another one.'}</p>
           {timedOut && <button className="signup-button signup-button--secondary mt-6" type="button" onClick={() => window.location.reload()}>Reload to check session</button>}
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (signupState.status === 'verified') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title="Your employee profile was verified." variant="success">
           <p>Your employee profile was verified for this signup. Check the current account session before continuing.</p>
           <Link className="signup-button signup-button--secondary" to="/">Back to project home</Link>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (signupState.status === 'no-session') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title="No active session was returned.">
           <p>This signup response does not confirm account creation or sign-in. Use session recovery to check the current state before trying signup again.</p>
           <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
@@ -386,7 +387,7 @@ export default function SignUpPage() {
       && ['loading', 'authenticated', 'profile-error'].includes(auth.status)
 
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage
           title={signupState.wasVerified ? 'Your profile was verified earlier, but it can’t be checked now.' : 'We couldn’t verify your employee profile.'}
           variant="error"
@@ -403,40 +404,40 @@ export default function SignUpPage() {
         >
           <p>{signupState.wasVerified ? 'The latest profile check failed.' : 'Signup is not confirmed until the expected employee profile is verified.'} {hasMatchingSession ? 'Retry the profile check or use session recovery to check or sign out.' : 'Use session recovery to check the current account or sign out if a session is active.'}</p>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (signupState.status === 'session-mismatch') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but the active session changed.' : 'The active session changed during signup.'} variant="error">
           <p>{signupState.wasVerified ? 'This page no longer treats the current account as the signup account.' : 'The new signup was not verified against the current account.'} No signup request was repeated. Use session recovery to check or sign out of the active session.</p>
           <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (signupState.status === 'session-lost') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but this session has ended.' : 'The signup session is no longer available.'} variant="error">
           <p>{signupState.wasVerified ? 'This page no longer has an active session for the verified account.' : 'The profile could not be verified without the expected active session.'} No signup request was repeated. Use session recovery to check the current state.</p>
           <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (signupState.status === 'auth-error') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title={signupState.wasVerified ? 'Your profile was verified, but the session check failed.' : 'We couldn’t verify the signup session.'} variant="error">
           <p>No signup request was repeated. Use session recovery to reload and check the current session before continuing.</p>
           <Link className="signup-button signup-button--secondary" to="/recovery">Open session recovery</Link>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
@@ -447,7 +448,7 @@ export default function SignUpPage() {
       && ['loading', 'authenticated', 'profile-error'].includes(auth.status)
 
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage
           title="Profile verification is taking longer than expected."
           variant="error"
@@ -464,17 +465,17 @@ export default function SignUpPage() {
         >
           <p>No signup request was repeated. {hasMatchingSession ? 'Retry the profile check or use session recovery to check or sign out.' : 'Use session recovery to check the active account or sign out if a session is active.'}</p>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (auth.status === 'loading' && signupState.status === 'idle') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title="Checking your session…">
           <p>Sign up will be available when the current session check is complete.</p>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
@@ -490,7 +491,7 @@ export default function SignUpPage() {
     )
 
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage
           title="We couldn’t verify your profile."
           variant="error"
@@ -507,13 +508,13 @@ export default function SignUpPage() {
         >
           <p>Signup is unavailable until the current account profile can be verified. {canRetryCurrentProfile ? 'Retry the profile check or use session recovery to check or sign out.' : 'Use session recovery to reload and check the current session.'}</p>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (auth.status === 'error' && signupState.status === 'idle') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage
           title="We couldn’t check your session."
           variant="error"
@@ -525,27 +526,26 @@ export default function SignUpPage() {
         >
           <p>Reload this page to check your sign-in state again before creating an account.</p>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   if (signupState.status === 'submitting' || signupState.status === 'verifying') {
     return (
-      <main className="signup-page">
+      <AuthLayout page="signup" compact>
         <PageMessage title={signupState.status === 'submitting' ? 'Creating your account…' : 'Verifying your employee profile…'}>
           <p aria-live="polite">{signupState.status === 'submitting' ? 'Please wait while your account is created.' : 'Your account will be ready after its employee profile is confirmed.'}</p>
         </PageMessage>
-      </main>
+      </AuthLayout>
     )
   }
 
   return (
-    <main className="signup-page">
-      <section className="signup-panel" aria-labelledby="signup-title">
+    <AuthLayout page="signup">
+      <section className="auth-form-card" aria-labelledby="signup-title">
         <header className="signup-panel__header">
-          <p className="mb-5 text-sm font-semibold"><Link className="signup-text-button" to="/">AI Use-Case Tracker</Link></p>
           <h1 id="signup-title" className="signup-title">Create your account</h1>
-          <p>Record how you use AI at work. Every new account starts with employee access.</p>
+          <p>Get started with AI Use-Case Tracker. Every new account starts with employee access.</p>
         </header>
 
         <form className="signup-form" onSubmit={handleSubmit} noValidate>
@@ -555,6 +555,7 @@ export default function SignUpPage() {
               autoComplete="name"
               id="signup-full-name"
               name="fullName"
+              placeholder="Enter your full name"
               ref={(element) => { fieldRefs.current.fullName = element }}
               value={form.fullName}
               onChange={updateField}
@@ -572,6 +573,7 @@ export default function SignUpPage() {
               id="signup-email"
               name="email"
               type="email"
+              placeholder="you@example.com"
               ref={(element) => { fieldRefs.current.email = element }}
               value={form.email}
               onChange={updateField}
@@ -580,23 +582,6 @@ export default function SignUpPage() {
               aria-describedby={fieldErrors.email ? 'signup-email-error' : undefined}
             />
             {fieldErrors.email && <p className="signup-field__error" id="signup-email-error">{fieldErrors.email}</p>}
-          </div>
-
-          <div className="signup-field">
-            <label htmlFor="signup-password">Password</label>
-            <input
-              autoComplete="new-password"
-              id="signup-password"
-              name="password"
-              type="password"
-              ref={(element) => { fieldRefs.current.password = element }}
-              value={form.password}
-              onChange={updateField}
-              required
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={fieldErrors.password ? 'signup-password-error' : undefined}
-            />
-            {fieldErrors.password && <p className="signup-field__error" id="signup-password-error">{fieldErrors.password}</p>}
           </div>
 
           <div className="signup-field">
@@ -634,6 +619,24 @@ export default function SignUpPage() {
             {fieldErrors.departmentId && <p className="signup-field__error" id="signup-department-error">{fieldErrors.departmentId}</p>}
           </div>
 
+          <div className="signup-field">
+            <label htmlFor="signup-password">Password</label>
+            <input
+              autoComplete="new-password"
+              id="signup-password"
+              name="password"
+              type="password"
+              placeholder="Create a password"
+              ref={(element) => { fieldRefs.current.password = element }}
+              value={form.password}
+              onChange={updateField}
+              required
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'signup-password-error' : undefined}
+            />
+            {fieldErrors.password && <p className="signup-field__error" id="signup-password-error">{fieldErrors.password}</p>}
+          </div>
+
           {formError && <p className="signup-form__error" role="alert">{formError}</p>}
           {!authOperation.isLockSupported && <p className="signup-form__error" role="alert">Cross-tab authentication safety requires a supported browser and a secure page context. Signup is disabled here. If a session may already be active, open <Link to="/recovery">session recovery</Link> or use the app in a supported browser over HTTPS.</p>}
 
@@ -648,6 +651,6 @@ export default function SignUpPage() {
 
         <p className="signup-panel__footer">Already have an account? <Link to="/login">Sign in</Link>. <Link to="/">Return to project home</Link></p>
       </section>
-    </main>
+    </AuthLayout>
   )
 }

@@ -12,6 +12,7 @@ dist/
 dist-ssr/
 playwright-report/
 test-results/
+artifacts/
 
 # Local editor and operating system files.
 .DS_Store
@@ -21,3 +22,6 @@ test-results/
 .gemini/
 .impeccable/config.local.json
 .impeccable/hook.cache.json
+.impeccable/build/
+.impeccable/review/
+.impeccable/reference/

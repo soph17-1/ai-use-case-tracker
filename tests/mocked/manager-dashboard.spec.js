@@ -1,13 +1,40 @@
-import { expect, test } from '@playwright/test'
-import { calculateManagerDashboardMetrics } from '../src/features/dashboard/managerDashboardMetrics.js'
-import { managerDashboardPageSize } from '../src/features/dashboard/managerDashboardService.js'
-import { installMockSupabase, mockDepartmentId, mockEmployees, createMockSupabaseState } from './mockSupabase.js'
-import { loginInBrowser } from './useCaseTestSupport.js'
+import { expect, test } from './fixtures.js'
+import { calculateManagerDashboardMetrics } from '../../src/features/dashboard/managerDashboardMetrics.js'
+import { managerDashboardPageSize } from '../../src/features/dashboard/managerDashboardService.js'
+import { installMockSupabase, mockDepartmentId, mockEmployees, createMockSupabaseState } from '../mockSupabase.js'
+import { loginInBrowser } from '../useCaseTestSupport.js'
 
 const departments = [
   { id: mockDepartmentId, name: 'Finance' },
   { id: '30000000-0000-4000-8000-000000000006', name: 'IT' },
   { id: '30000000-0000-4000-8000-000000000007', name: 'Sales' },
+]
+
+const representativeDepartments = [
+  { id: '30000000-0000-4000-8000-000000000008', name: 'HR' },
+  { id: '30000000-0000-4000-8000-000000000007', name: 'Sales' },
+  { id: '30000000-0000-4000-8000-000000000006', name: 'IT' },
+  { id: '30000000-0000-4000-8000-000000000005', name: 'Marketing' },
+  { id: mockDepartmentId, name: 'Finance' },
+]
+
+const representativeRecords = [
+  ['Sales', 'Drafting lead briefs', 'ChatGPT', 4.5, 'In use'],
+  ['Sales', 'Summarizing discovery calls', 'Claude', 1.25, 'Testing'],
+  ['Sales', 'Preparing renewal checklists', 'Copilot', 0, 'Idea'],
+  ['Marketing', 'Adapting campaign copy', 'Claude', 2.75, 'In use'],
+  ['Marketing', 'Summarizing campaign results', 'ChatGPT', 0.5, 'Rejected'],
+  ['Marketing', 'Building content briefs', 'Gemini', 1.5, 'Idea'],
+  ['Finance', 'Explaining variance notes', 'Copilot', 3.25, 'Testing'],
+  ['Finance', 'Drafting invoice summaries', 'Gemini', 1, 'In use'],
+  ['Finance', 'Extracting receipt figures', 'Other', 0, 'Rejected'],
+  ['HR', 'Drafting interview questions', 'Other', 0.75, 'Idea'],
+  ['HR', 'Summarizing policy updates', 'ChatGPT', 2, 'Testing'],
+  ['HR', 'Preparing onboarding checklists', 'Copilot', 3.5, 'In use'],
+  ['IT', 'Drafting incident timelines', 'Claude', 1.25, 'Rejected'],
+  ['IT', 'Creating setup guides', 'Gemini', 0, 'Idea'],
+  ['IT', 'Categorizing help-desk requests', 'Other', 4, 'Testing'],
+  ['HR', 'Coordinating interview scheduling', 'ChatGPT', 12, 'In use'],
 ]
 
 const fixture = [
@@ -76,7 +103,7 @@ test.describe('manager dashboard calculations and presentation', () => {
     ])
   })
 
-  test('shows all four metrics with their scopes and units from live-shaped manager data', async ({ page }) => {
+  test('shows all four metrics with their scopes and units from mocked manager data', async ({ page }) => {
     const state = createMockSupabaseState()
     state.departments = departments
     seedCases(state, fixture)
@@ -84,11 +111,12 @@ test.describe('manager dashboard calculations and presentation', () => {
 
     await expect(metric(page, 'Weekly hours saved')).toContainText('In use only')
     await expect(metric(page, 'Weekly hours saved')).toContainText('3.75')
-    await expect(metric(page, 'Weekly hours saved')).toContainText('hours per week')
+    await expect(metric(page, 'Weekly hours saved')).toContainText('h')
     await expect(metric(page, 'Use cases by status')).toContainText('All statuses')
     await expect(metric(page, 'Weekly hours by department')).toContainText('All statuses · hours per week')
     await expect(metric(page, 'Most-used AI tools')).toContainText('All statuses · use cases')
-    await expect(page.locator('.dashboard-status-table tr').filter({ hasText: 'In use' })).toContainText('2')
+    await expect(page.getByRole('img', { name: /Use cases by status: Idea 1, Testing 1, In use 2, Rejected 1/ })).toBeVisible()
+    await expect(page.locator('.dashboard-status-legend li').filter({ hasText: 'In use' })).toContainText('2')
     await expect(page.locator('.dashboard-metric--department .dashboard-bars__row').filter({ hasText: 'IT' })).toContainText('7.5 h/week')
     await expect(page.locator('.dashboard-metric--tools .dashboard-bars__row').filter({ hasText: 'Gemini' })).toContainText('0 use cases')
   })
@@ -99,7 +127,7 @@ test.describe('manager dashboard calculations and presentation', () => {
     await managerDashboard(page, emptyState)
     await expect(page.getByRole('status')).toContainText('No use cases have been recorded yet.')
     await expect(metric(page, 'Weekly hours saved')).toContainText('0')
-    await expect(page.locator('.dashboard-status-table tr')).toHaveCount(4)
+    await expect(page.locator('.dashboard-status-legend li')).toHaveCount(4)
     await expect(page.locator('.dashboard-metric--tools .dashboard-bars__row')).toHaveCount(5)
   })
 
@@ -108,8 +136,8 @@ test.describe('manager dashboard calculations and presentation', () => {
     seedCases(state, [{ ...fixture[4], hours_saved_per_week: 0 }])
     await managerDashboard(page, state)
     await expect(page.getByRole('status')).toHaveCount(0)
-    await expect(metric(page, 'Weekly hours saved')).toContainText('0 hours per week')
-    await expect(page.locator('.dashboard-status-table tr').filter({ hasText: 'Idea' })).toContainText('1')
+    await expect(metric(page, 'Weekly hours saved')).toContainText('0 h')
+    await expect(page.locator('.dashboard-status-legend li').filter({ hasText: 'Idea' })).toContainText('1')
   })
 
   test('retains tied most-used tools', async ({ page }) => {
@@ -121,7 +149,7 @@ test.describe('manager dashboard calculations and presentation', () => {
     await expect(page.locator('.dashboard-metric--tools .dashboard-bars__row').filter({ hasText: 'Claude' })).toContainText('2 use cases')
   })
 
-  test('reflows without horizontal overflow on desktop and mobile', async ({ page }, testInfo) => {
+  test('reflows without horizontal overflow at desktop, tablet, and mobile widths', async ({ page }, testInfo) => {
     const state = createMockSupabaseState()
     seedCases(state, fixture)
     await managerDashboard(page, state)
@@ -130,10 +158,52 @@ test.describe('manager dashboard calculations and presentation', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
     await page.screenshot({ path: testInfo.outputPath('manager-dashboard-desktop.png'), fullPage: true })
 
+    await page.setViewportSize({ width: 820, height: 1024 })
+    await expect(page.getByRole('heading', { name: 'Weekly hours by department' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+    await page.screenshot({ path: testInfo.outputPath('manager-dashboard-tablet.png'), fullPage: true })
+
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.getByRole('heading', { name: 'Weekly hours by department' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
     await page.screenshot({ path: testInfo.outputPath('manager-dashboard-mobile.png'), fullPage: true })
+  })
+
+  test('matches the approved distribution using 16 fictional mock records', async ({ page }, testInfo) => {
+    const state = createMockSupabaseState()
+    state.departments = representativeDepartments
+    seedCases(state, representativeRecords.map(([department, , ai_tool, hours_saved_per_week, status]) => ({
+      department_id: representativeDepartments.find((item) => item.name === department).id,
+      ai_tool,
+      hours_saved_per_week,
+      status,
+    })))
+    await installMockSupabase(page, state)
+    await loginInBrowser(page, mockEmployees.M)
+    await page.goto('/manager/dashboard')
+
+    await expect(metric(page, 'Weekly hours saved')).toContainText('23.75')
+    await expect(metric(page, 'Weekly hours saved')).toContainText('In use only')
+    await expect(metric(page, 'Total use cases')).toContainText('16')
+    await expect(metric(page, 'Total use cases')).toContainText('Across 5 departments')
+    await expect(page.getByRole('img', { name: /Idea 4, Testing 4, In use 5, Rejected 3/ })).toBeVisible()
+    for (const [status, count] of [['Idea', 4], ['Testing', 4], ['In use', 5], ['Rejected', 3]]) {
+      await expect(page.locator('.dashboard-status-legend li').filter({ hasText: status })).toContainText(String(count))
+    }
+    const departmentLabels = await page.locator('.dashboard-metric--department .dashboard-bars__label').allTextContents()
+    expect(departmentLabels).toEqual(['HR', 'Sales', 'IT', 'Marketing', 'Finance'])
+    await expect(page.locator('.dashboard-metric--department .dashboard-bars__row').first()).toContainText('18.25 h/week')
+    await expect(page.locator('.dashboard-metric--tools .dashboard-bars__row').first()).toContainText('ChatGPT')
+    await expect(page.locator('.dashboard-metric--tools .dashboard-bars__row').first()).toContainText('4 use cases')
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.screenshot({ path: testInfo.outputPath('dashboard-distribution-desktop.png'), fullPage: true })
+    await page.setViewportSize({ width: 820, height: 1024 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+    await page.screenshot({ path: testInfo.outputPath('dashboard-distribution-tablet.png'), fullPage: true })
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+    await page.screenshot({ path: testInfo.outputPath('dashboard-distribution-mobile.png'), fullPage: true })
   })
 })
 
@@ -145,11 +215,11 @@ test.describe('manager dashboard access and navigation', () => {
     await page.getByRole('link', { name: 'Manager Review' }).click()
     await expect(page.getByRole('heading', { name: 'Manager Review' })).toBeVisible()
     await page.getByRole('link', { name: 'Employee workspace' }).click()
-    await expect(page.getByRole('heading', { name: 'My Use Cases' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'My use cases', exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Manager Dashboard' }).click()
     await expect(page.getByRole('heading', { name: 'Manager Dashboard' })).toBeVisible()
     await page.reload()
-    await expect(metric(page, 'Weekly hours saved')).toContainText('0 hours per week')
+    await expect(metric(page, 'Weekly hours saved')).toContainText('0 h')
   })
 
   test('denies an employee dashboard link and direct dashboard URL', async ({ page }) => {
@@ -188,7 +258,7 @@ test.describe('manager dashboard access and navigation', () => {
     releaseRequests()
 
     await loginInBrowser(page, mockEmployees.A)
-    await expect(page.getByRole('heading', { name: 'My Use Cases' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'My use cases', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Manager Dashboard' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Manager Dashboard' })).toHaveCount(0)
   })
