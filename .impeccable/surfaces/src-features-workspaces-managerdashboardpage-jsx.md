@@ -10,7 +10,7 @@ related_targets: []
 - **Scope:** New manager-only dashboard route at `/manager/dashboard`, extending the established AI Use-Case Tracker workspace.
 - **Mode:** Operate.
 - **Audience and job:** An authenticated manager reviews complete weekly savings and AI adoption summaries from authorized use-case records.
-- **Proof:** The four assignment-defined metrics, calculated from a fresh, complete manager-authorized dataset.
+- **Proof:** The four specified dashboard metrics, calculated from a fresh, complete manager-authorized dataset.
 - **Constraints:** Preserve existing authentication, role guards, RLS, Manager Review, and manager employee-workspace behavior. No new dependencies or fabricated/live fixture data.
 - **Direction:** Build the approved Modern Warm SaaS dashboard from Image 2: ivory canvas, white report surfaces, terracotta and sage accents, compact persistent sidebar, KPI row, status donut, then department and tool comparisons.
 

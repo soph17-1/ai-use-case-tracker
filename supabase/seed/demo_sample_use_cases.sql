@@ -1,6 +1,6 @@
--- Permanent fictional homework demonstration data.
+-- Permanent fictional product demonstration data.
 -- Run manually in the Supabase SQL Editor as postgres after provisioning the
--- five employee accounts described in docs/sample-data-provisioning.md.
+-- five employee accounts matching the identities checked by this seed.
 -- This seed never creates accounts, changes policies, updates rows, or deletes data.
 
 BEGIN;

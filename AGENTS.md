@@ -1,11 +1,10 @@
 # AI Use-Case Tracker
 
-## Approved workflow adaptations
+## Project workflow
 
-The instructor approved using Codex instead of Claude Code. This repository's
-`AGENTS.md` replaces the specification's `CLAUDE.md`, and project-specific
-Codex skills belong in `.agents/skills/` instead of `.claude/skills/`. These
-paths are intentional adaptations to the approved tool choice.
+Use `AGENTS.md` as the repository's engineering guide. Store project-specific
+Codex skills in `.agents/skills/` and keep them aligned with the product and
+repository conventions.
 
 Create at least one project-specific skill before implementing the dashboard,
 then use it during dashboard implementation and commit it with the project
@@ -13,10 +12,10 @@ changes, subject to the commit approval requirement below.
 
 ## Source of truth and project overview
 
-Use `docs/project-spec.txt` as the primary source for product requirements. Do
-not invent requirements. If a detail is unclear or the specification conflicts
-with a later explicit user instruction, explain the issue and follow the user's
-latest instruction.
+Use `README.md`, `PRODUCT.md`, `DESIGN.md`, and relevant implementation files
+to understand the product requirements. Do not invent requirements. If a
+detail is unclear or sources conflict with a later explicit user instruction,
+explain the issue and follow the user's latest instruction.
 
 Build a web app where employees record how they use AI at work and a manager
 reviews use cases. The app reports weekly hours saved by use cases in use, by
@@ -121,7 +120,7 @@ sign-up.
   profile through the database-backed profile creation flow.
 - Redirect unauthenticated visitors from protected pages to login.
 - Display the dedicated demo manager account's email and password on the
-  login page, as required for grading. Use fictional demo data and a dedicated
+  login page for public demo access. Use fictional demo data and a dedicated
   demo-only password that is not reused for any other account or service.
   Provision the demo manager account deliberately; never display or commit a
   real user's credentials.
@@ -287,10 +286,11 @@ Add `public/_redirects` containing:
 - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Netlify site
   environment settings.
 - Set Supabase Auth's Site URL to the deployed Netlify URL.
-- Keep email confirmation disabled for this homework project so graders can
-  sign up and log in immediately.
+- Keep email confirmation disabled so new users can sign up and log in
+  immediately.
 - Deploy early after authentication is complete to catch hosting issues.
-- Ensure the Supabase project remains active until grading is complete.
+- Ensure the Supabase project remains active while the application is publicly
+  deployed.
 - Do not deploy without the user's explicit approval.
 
 ## Custom Codex skills
@@ -303,5 +303,5 @@ implementation and commit it to the repository, subject to the user's commit
 approval requirement.
 
 Update this `AGENTS.md` when the project structure, commands, or conventions
-change. Keep requirements aligned with `docs/project-spec.txt` and approved
-user clarifications.
+change. Keep product guidance aligned with `README.md`, `PRODUCT.md`,
+`DESIGN.md`, relevant implementation files, and approved user clarifications.
